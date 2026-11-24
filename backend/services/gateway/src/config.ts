@@ -1,0 +1,23 @@
+import "dotenv/config";
+
+function num(name: string, fallback: number): number {
+  const v = Number(process.env[name]);
+  return Number.isFinite(v) && v > 0 ? v : fallback;
+}
+
+export const config = {
+  port: num("PORT", 3000),
+  corsOrigin: process.env.CORS_ORIGIN ?? "http://localhost:5173",
+  mediaServiceUrl: process.env.MEDIA_SERVICE_URL ?? "http://localhost:4001",
+  authServiceUrl: process.env.AUTH_SERVICE_URL ?? "http://localhost:4002",
+  emailServiceUrl: process.env.EMAIL_SERVICE_URL ?? "http://localhost:4003",
+  redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
+  rateLimitPoints: num("RATE_LIMIT_POINTS", 120),
+  rateLimitDuration: num("RATE_LIMIT_DURATION", 60),
+  logLevel: process.env.LOG_LEVEL ?? "info",
+  // Optional TLS: when both are set the gateway serves HTTPS (needed when the
+  // frontend is HTTPS, otherwise browsers block API/websocket calls as mixed
+  // content). Point at the same certs the Vite dev server uses.
+  tlsKeyPath: process.env.TLS_KEY_PATH ?? "",
+  tlsCertPath: process.env.TLS_CERT_PATH ?? "",
+};

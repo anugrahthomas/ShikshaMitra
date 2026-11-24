@@ -1,0 +1,19 @@
+# AI service (Milestone 1) — Python 3.10+
+# Install: python3 -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
+# Also needs ffmpeg on the Mac: brew install ffmpeg
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+python-dotenv>=1.0
+# Speech-to-text: OpenAI Whisper, tiny model (loads ~75 MB on first use).
+# Pulls in torch (CPU wheels on Apple Silicon) and needs ffmpeg.
+openai-whisper>=20240930
+# Translation EN->HI: Helsinki-NLP opus-mt-en-hi via transformers
+# (~300 MB on first use). sentencepiece is required by the opus-mt tokenizer.
+transformers>=4.44
+sentencepiece>=0.2
+torch>=2.4
+# Text-to-speech: Piper Hindi voice (Milestone 4). piper-tts 1.8+ ships its
+# own espeak-ng phonemizer, so no system package is needed; if synthesis
+# fails with a phonemizer error, install espeak-ng (brew install espeak-ng).
+piper-tts>=1.8

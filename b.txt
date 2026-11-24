@@ -1,0 +1,22 @@
+curl -X POST http://localhost:4004/synthesize -H 'Content-Type: application/json' -d '{"text": "Hello", "target_lang": "fr"}'
+
+
+curl -X POST http://localhost:4004/synthesize -H 'Content-Type: application/json' -d '{"text": "Hello, how are you?"}' -o hi.wav
+
+uvicorn service.main:app --reload --port 4004
+
+
+
+
+
+Student and teacher management
+Course and lesson management
+Live classes and recorded lectures
+Assignments and online examinations
+Attendance tracking
+Progress tracking and analytics
+Certificates and grading
+Notifications and messaging
+Fees and payment management
+AI-powered learning assistant
+Mobile app and multi-language support

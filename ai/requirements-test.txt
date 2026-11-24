@@ -1,0 +1,5 @@
+# Test-only dependencies for the AI service (Milestone 1).
+# Install: pip install -r requirements.txt -r requirements-test.txt
+# Run: python -m pytest (from the ai/ directory)
+pytest>=8.3
+httpx>=0.27
