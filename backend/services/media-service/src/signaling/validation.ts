@@ -1,3 +1,4 @@
+import type { WaitingReason } from "./waiting.js";
 /**
  * Pure validation for the room-broadcast call events (reactions, hand raise,
  * live-subtitle audio chunks, translated-voice toggle). Kept free of

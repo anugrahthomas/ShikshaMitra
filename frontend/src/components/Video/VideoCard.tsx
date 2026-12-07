@@ -63,12 +63,12 @@ export default function VideoCard({
     <div
       onClick={onTogglePin}
       className={cn(
-        "relative aspect-video max-h-full w-full overflow-hidden rounded-2xl bg-zinc-900 transition",
+ "relative aspect-video max-h-full w-full overflow-hidden rounded-2xl bg-surface transition",
         tile.speaking
           ? "ring-4 ring-emerald-400 shadow-lg shadow-emerald-400/30"
           : pinned
             ? "ring-2 ring-amber-400"
-            : "ring-1 ring-white/10",
+            : "ring-1 ring-line",
         onTogglePin && "cursor-pointer",
       )}
     >
@@ -92,10 +92,10 @@ export default function VideoCard({
             <img
               src={tile.avatarUrl}
               alt={tile.name}
-              className="h-16 w-16 rounded-full object-cover ring-2 ring-white/20"
+              className="h-16 w-16 rounded-full object-cover ring-2 ring-line"
             />
           ) : (
-            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-zinc-700 font-display text-2xl font-bold text-zinc-200">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-hover font-display text-2xl font-bold text-ink">
               {initials(tile.name)}
             </span>
           )}
@@ -103,19 +103,19 @@ export default function VideoCard({
       )}
 
       <div className="absolute bottom-2 left-2 flex items-center gap-1.5">
-        <span className="rounded-lg bg-black/60 px-2 py-1 text-xs font-semibold text-white backdrop-blur">
+        <span className="rounded-lg bg-black/60 px-2 py-1 text-xs font-semibold text-ink backdrop-blur">
           {tile.name}
           {tile.local && " (you)"}
         </span>
         {tile.label && (
-          <span className="flex items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-1 text-xs font-semibold text-white">
+          <span className="flex items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-1 text-xs font-semibold text-ink">
             <MonitorUp className="h-3 w-3" /> {tile.label}
           </span>
         )}
       </div>
 
       {tile.audioMuted && (
-        <span className="absolute right-2 top-2 rounded-full bg-red-500/90 p-1.5 text-white">
+        <span className="absolute right-2 top-2 rounded-full bg-red-500/90 p-1.5 text-ink">
           <MicOff className="h-3.5 w-3.5" />
         </span>
       )}
@@ -150,8 +150,8 @@ export default function VideoCard({
               }
               className={
                 locallyMuted
-                  ? "rounded-full bg-red-500/90 p-1.5 text-white"
-                  : "rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80"
+                  ? "rounded-full bg-red-500/90 p-1.5 text-ink"
+                  : "rounded-full bg-black/60 p-1.5 text-ink hover:bg-black/80"
               }
             >
               {locallyMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
@@ -169,7 +169,7 @@ export default function VideoCard({
               className={
                 pinned
                   ? "rounded-full bg-amber-400 p-1.5 text-zinc-900"
-                  : "rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80"
+                  : "rounded-full bg-black/60 p-1.5 text-ink hover:bg-black/80"
               }
             >
               <Pin className="h-3.5 w-3.5" />

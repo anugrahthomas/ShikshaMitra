@@ -83,7 +83,7 @@ export async function renderPdfPageToCanvas(
   source.height = Math.max(1, Math.round(scaled.height));
   const sourceCtx = source.getContext("2d");
   if (!sourceCtx) throw new Error("could not create a canvas for the PDF page");
-  await pdfPage.render({ canvasContext: sourceCtx, viewport: scaled }).promise;
+  await pdfPage.render({ canvas: source, canvasContext: sourceCtx, viewport: scaled }).promise;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

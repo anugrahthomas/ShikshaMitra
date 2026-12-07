@@ -1,3 +1,4 @@
+import { usesPresenterStage, WEBINAR_PEER_LIMIT, WEBINAR_PRESENTER_LIMIT, type ClassroomFormat } from "./classroomFormats.js";
 import { randomUUID } from "node:crypto";
 import type { Server as SocketServer, Socket } from "socket.io";
 import type { types as ms } from "mediasoup";
@@ -85,6 +86,7 @@ interface MeetingDetail {
   status: string;
   startAt: string;
   type: string;
+  format: ClassroomFormat;
   /** true when the meeting has a password: join-room then demands a
    *  valid join token (see meetingJoinAllowed in auth.ts) */
   hasPassword: boolean;
@@ -123,7 +125,7 @@ async function fetchMeeting(code: string): Promise<MeetingDetail | null> {
   } catch {
     throw new Error("meetings-service unavailable");
   }
-  const meeting = (body as { meeting?: { ownerId?: unknown; status?: unknown; startAt?: unknown; type?: unknown; hasPassword?: unknown; requireHostFirst?: unknown; preventDuplicates?: unknown } }).meeting;
+  const meeting = (body as { meeting?: { ownerId?: unknown; status?: unknown; startAt?: unknown; type?: unknown; format?: unknown; hasPassword?: unknown; requireHostFirst?: unknown; preventDuplicates?: unknown } }).meeting;
   if (
     !meeting ||
     typeof meeting.ownerId !== "string" ||
@@ -139,6 +141,7 @@ async function fetchMeeting(code: string): Promise<MeetingDetail | null> {
     status: meeting.status,
     startAt: meeting.startAt,
     type: meeting.type,
+    format: meeting.format === "audio-only" || meeting.format === "webinar" || meeting.format === "large-classroom" ? meeting.format : "interactive",
     hasPassword: meeting.hasPassword,
     // Old meetings-service rows predate the flag: a missing or
     // non-boolean value reads as true (scheduled default).
@@ -850,6 +853,10 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
           });
 
           const room = await getOrCreateRoom(roomId);
+          room.useClassroomFormat(meeting?.format ?? "interactive");
+          if (usesPresenterStage(room.getClassroomFormat()) && !isOwner && room.peerCount + room.getWaitingList().length >= WEBINAR_PEER_LIMIT - Number(!ownerPresent)) {
+            return ack({ ok: false, error: "This class has reached its attendee limit." });
+          }
           // Attendance: remember which meeting this room is, so the
           // report built at room close carries the meeting code (and
           // can be persisted to the meetings-service). Ad-hoc rooms
@@ -1006,6 +1013,8 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
             // Teacher-controlled participation, so a late joiner sees
             // whether reactions and poll voting are currently on.
             participation: room.getParticipation(),
+            format: room.getClassroomFormat(),
+            presenterIds: room.presenterIds(),
             // Recent public chat (last 50, oldest first) so a late
             // joiner sees what was said before they arrived.
             chatHistory: room.getChatHistory(),
@@ -1079,6 +1088,7 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
             return ack({ ok: false, error: "kind must be audio or video" });
           }
           const kind = payload.kind;
+          if (!room.mayPublish(socket.id, kind)) return ack({ ok: false, error: "This classroom format does not allow that input." });
           const producer = await room.produce(
             socket.id,
             payload.transportId,
@@ -1674,12 +1684,33 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
         }
         const target = room.getPeerList().find((p) => p.socketId === targetId);
         if (!target) return ack({ ok: false, error: "participant not in this room" });
+        if (usesPresenterStage(room.getClassroomFormat()) && payload.role === "co-host" && target.role !== "co-host" &&
+          !room.presenterIds().includes(targetId) && room.countPresenters() >= WEBINAR_PRESENTER_LIMIT) {
+          return ack({ ok: false, error: "This class has reached its presenter limit." });
+        }
         room.setPeerRole(targetId, payload.role);
+        const cleared = room.clearPresenterGrant(targetId);
+        room.enforcePublishingPermissions(targetId);
         io.to(room.id).emit("role-changed", { socketId: targetId, name: target.name, role: payload.role });
+        if (cleared) io.to(room.id).emit("class-presenter", { socketId: targetId, enabled: false });
         ack({ ok: true });
       } catch (err) {
         logger.error("set-role failed:", errMessage(err));
         ack({ ok: false, error: "internal error" });
+      }
+    });
+
+    socket.on("set-class-presenter", (payload: { socketId?: unknown; enabled?: unknown }, ack: Ack) => {
+      const room = roomOf(socket);
+      const role = ownRole();
+      if (!room || (role !== "host" && role !== "co-host")) return ack({ ok: false, error: "Only a host or co-host can change presenters." });
+      if (typeof payload?.socketId !== "string" || typeof payload?.enabled !== "boolean") return ack({ ok: false, error: "Invalid presenter change." });
+      try {
+        room.setPresenterPermission(payload.socketId, payload.enabled);
+        io.to(room.id).emit("class-presenter", { socketId: payload.socketId, enabled: payload.enabled });
+        ack({ ok: true });
+      } catch (failure) {
+        ack({ ok: false, error: errMessage(failure) });
       }
     });
 
@@ -2002,6 +2033,8 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
         whiteboardDrawingEnabled: room.getWhiteboardDrawingEnabled(),
         polls: room.getPollViews(),
         participation: room.getParticipation(),
+            format: room.getClassroomFormat(),
+            presenterIds: room.presenterIds(),
         chatHistory: room.getChatHistory(),
         recording: room.getRecordingState(),
         breakoutSession: room.getBreakoutSession() ?? undefined,
@@ -2256,6 +2289,38 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
       },
     );
 
+    socket.on("class-questions", (payload: { action?: unknown; id?: unknown; text?: unknown; selected?: unknown }, ack: Ack) => {
+      const room = roomOf(socket);
+      const role = room?.getPeerRole(socket.id);
+      if (!room || !role) return ack({ ok: false, error: "Join the classroom first." });
+      const userId = room.getPeerUserId(socket.id);
+      const viewer = userId ? `account:${userId}` : `guest:${socket.id}`;
+      try {
+        if (payload?.action === "list") return ack({ ok: true, ...room.questions.list(viewer) });
+        if (payload?.action === "ask" || payload?.action === "vote") {
+          const question = payload.action === "ask"
+            ? room.questions.ask(viewer, room.getPeerName(socket.id) ?? "Guest", payload.text)
+            : room.questions.vote(viewer, payload.id, payload.selected);
+          io.to(room.id).emit("class-question-updated", { question });
+          return ack({ ok: true, question });
+        }
+        if (!canModerate(role)) return ack({ ok: false, error: "Only a moderator can answer or remove questions." });
+        if (payload?.action === "answer") {
+          const question = room.questions.answer(payload.id, payload.text);
+          io.to(room.id).emit("class-question-updated", { question });
+          return ack({ ok: true, question });
+        }
+        if (payload?.action === "remove") {
+          const id = room.questions.remove(payload.id);
+          io.to(room.id).emit("class-question-removed", { id });
+          return ack({ ok: true });
+        }
+        return ack({ ok: false, error: "Unknown question action." });
+      } catch (failure) {
+        return ack({ ok: false, error: errMessage(failure) });
+      }
+    });
+
     socket.on(
       "consume",
       async (
@@ -2342,6 +2407,7 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
         try {
           const room = roomOf(socket);
           if (!room) return ack({ ok: false, error: "not in a room" });
+          if (!room.mayPublish(socket.id, "audio")) return ack({ ok: false, error: "Only presenters can supply classroom audio." });
           const audio = payload?.audio;
           if (!isValidAudioChunk(audio)) {
             return ack({ ok: false, error: "audio chunk must be 1 byte to 1 MB" });
@@ -2359,7 +2425,7 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
               payload?.source as string,
               payload?.target as string,
             );
-            if (!result.original_text) {
+            if (!room.mayPublish(socket.id, "audio") || !result.original_text) {
               return ack({ ok: true, empty: true });
             }
             const peer = room.getPeerList().find((p) => p.socketId === socket.id);
@@ -2387,6 +2453,7 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
                   result.translated_text,
                   payload?.target as string,
                 );
+                if (!room.mayPublish(socket.id, "audio")) return ack({ ok: true, empty: true });
                 io.to(room.id).emit("subtitle-audio", {
                   id: subtitleId,
                   socketId: socket.id,
@@ -2723,7 +2790,8 @@ export function attachSignaling(io: SocketServer, workers: WorkerManager): Map<s
         // The session lives on the main room: the caller is either
         // the host in the main room, or the visiting host in a
         // breakout room of it.
-        const mainRoom = room.getParentRoomId() ? rooms.get(room.getParentRoomId()) : room;
+        const parentId = room.getParentRoomId();
+        const mainRoom = parentId ? rooms.get(parentId) : room;
         if (!mainRoom) return ack({ ok: false, error: "not in a room" });
         const session = mainRoom.getBreakoutSession();
         if (!session) return ack({ ok: false, error: "no breakout session active" });

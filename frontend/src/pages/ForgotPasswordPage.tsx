@@ -40,8 +40,8 @@ export default function ForgotPasswordPage() {
         />
         <SubmitButton loading={isLoading}>Send reset link</SubmitButton>
       </form>
-      <p className="mt-6 text-center text-sm text-zinc-400">
-        <Link to="/login" className="font-semibold text-white hover:underline">
+      <p className="mt-6 text-center text-sm text-muted">
+        <Link to="/login" className="font-semibold text-ink hover:underline">
           Back to login
         </Link>
       </p>

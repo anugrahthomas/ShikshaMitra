@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate } from "react-router";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router";
 import { useSelector } from "react-redux";
 import { apiErrorMessage, useLogin2faMutation, useLoginMutation } from "../store/authApi.ts";
+import { oauthSignInError } from "../lib/oauth.ts";
+import { classReturnPath, type RoomEntryState } from "../call/joinRoom.ts";
 import type { RootState } from "../store/index.ts";
 import {
   AuthShell,
@@ -13,7 +15,11 @@ import {
 } from "../components/Auth/auth-ui.tsx";
 
 export default function LoginPage() {
-  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const classCode = params.get("class");
+  const destination = classReturnPath(classCode) ?? "/";
+  const location = useLocation();
+  const lobbyEntry = destination === "/" ? undefined : location.state as RoomEntryState | null;
   const user = useSelector((s: RootState) => s.auth.user);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,7 +29,7 @@ export default function LoginPage() {
   const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
   const [code, setCode] = useState("");
 
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={destination} state={lobbyEntry} replace />;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -31,8 +37,6 @@ export default function LoginPage() {
       const result = await login({ email: email.trim(), password }).unwrap();
       if ("twoFactorRequired" in result) {
         setTwoFactorToken(result.twoFactorToken);
-      } else {
-        navigate("/");
       }
     } catch {
       /* surfaced via `error` */
@@ -44,7 +48,6 @@ export default function LoginPage() {
     if (!twoFactorToken) return;
     try {
       await login2fa({ twoFactorToken, code: code.trim() }).unwrap();
-      navigate("/");
     } catch {
       /* surfaced via `error2fa` */
     }
@@ -72,7 +75,7 @@ export default function LoginPage() {
               setTwoFactorToken(null);
               setCode("");
             }}
-            className="w-full text-center text-sm text-zinc-400 hover:text-white"
+            className="w-full text-center text-sm text-muted hover:text-ink"
           >
             Back to log in
           </button>
@@ -82,9 +85,9 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthShell title="Welcome back" subtitle="Log in to join the call.">
+    <AuthShell title="Welcome back" subtitle="Sign in to your classroom.">
       <form onSubmit={submit} className="space-y-4">
-        <FormError message={error ? apiErrorMessage(error) : null} />
+        <FormError message={error ? apiErrorMessage(error) : oauthSignInError(params.get("error"))} />
         <Field
           label="Email"
           type="email"
@@ -104,7 +107,7 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
         />
         <div className="flex justify-end">
-          <Link to="/forgot-password" className="text-xs font-semibold text-zinc-400 hover:text-white">
+          <Link to="/forgot-password" className="text-xs font-semibold text-muted hover:text-ink">
             Forgot password?
           </Link>
         </div>
@@ -112,10 +115,17 @@ export default function LoginPage() {
       </form>
       <div className="mt-6 space-y-4">
         <Divider />
-        <OAuthButtons label="Continue" />
-        <p className="text-center text-sm text-zinc-400">
+        <OAuthButtons label="Continue" onStart={() => {
+          try {
+            if (classCode && destination !== "/") sessionStorage.setItem("shikshamitra-return-class", classCode);
+            else sessionStorage.removeItem("shikshamitra-return-class");
+          } catch {
+            // Sign-in still works if browser storage is disabled.
+          }
+        }} />
+        <p className="text-center text-sm text-muted">
           No account?{" "}
-          <Link to="/signup" className="font-semibold text-white hover:underline">
+          <Link to="/signup" className="font-semibold text-ink hover:underline">
             Sign up
           </Link>
         </p>

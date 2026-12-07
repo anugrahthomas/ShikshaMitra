@@ -124,3 +124,15 @@ export async function fetchAttendanceSnapshot(
     return null;
   }
 }
+
+
+export function summarizeAttendance(report: NormalizedAttendanceReport) {
+  const participants = new Set(report.attendees.map((item) => item.userId ? "user:" + item.userId : "guest:" + item.name));
+  const oneMinute = 60_000;
+  return {
+    participants: participants.size,
+    duration: formatDurationMs(report.endedAt - report.startedAt),
+    late: report.attendees.filter((item) => item.joinedAt - report.startedAt >= oneMinute).length,
+    early: report.attendees.filter((item) => report.endedAt - item.leftAt >= oneMinute).length,
+  };
+}

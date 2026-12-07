@@ -32,7 +32,7 @@ export async function transcribeChunk(
   target: string = "hi",
 ): Promise<SubtitleResult> {
   const form = new FormData();
-  form.append("file", new Blob([audio], { type: "audio/webm" }), "chunk.webm");
+  form.append("file", new Blob([Uint8Array.from(audio)], { type: "audio/webm" }), "chunk.webm");
   const url =
     config.aiServiceUrl +
     "/transcribe-translate?source=" +

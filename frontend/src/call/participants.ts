@@ -6,10 +6,10 @@
  * nothing about the self row: the panel always keeps it visible
  * and only filters the others through here.
  */
-export function filterParticipants(
-  peers: Array<{ socketId: string; name: string }>,
+export function filterParticipants<T extends { socketId: string; name: string }>(
+  peers: T[],
   query: string,
-): Array<{ socketId: string; name: string }> {
+): T[] {
   const q = query.trim().toLowerCase();
   if (!q) return peers;
   return peers.filter((p) => p.name.toLowerCase().includes(q));

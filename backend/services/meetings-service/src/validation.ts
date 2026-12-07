@@ -26,8 +26,11 @@ const recurrenceSchema = z
     message: "give count or until, not both",
   });
 
+const formatSchema = z.enum(["interactive", "audio-only", "webinar", "large-classroom"]);
+
 export const createMeetingSchema = z.object({
   title: z.string().trim().min(1).max(120),
+  format: formatSchema.optional(),
   description: z.string().trim().max(2000).optional(),
   /** instant meetings start now; scheduled meetings give startAt/endAt */
   type: z.enum(["instant", "scheduled"]).optional(),
@@ -54,6 +57,7 @@ export const createMeetingSchema = z.object({
 
 export const updateMeetingSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
+  format: formatSchema.optional(),
   description: z.string().trim().max(2000).nullable().optional(),
   startAt: z.string().datetime({ offset: true }).optional(),
   endAt: z.string().datetime({ offset: true }).nullable().optional(),

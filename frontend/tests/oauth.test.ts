@@ -20,3 +20,11 @@ describe("accessTokenFromHash", () => {
     expect(accessTokenFromHash("?accessToken=abc")).toBeNull();
   });
 });
+
+test("shows known OAuth failures without reflecting arbitrary query strings", async () => {
+  const { oauthSignInError } = await import("../src/lib/oauth.ts");
+  expect(oauthSignInError("oauth_cancelled")).toContain("cancelled");
+  expect(oauthSignInError("oauth_connection")).toContain("server");
+  expect(oauthSignInError("untrusted error text")).toBeNull();
+  expect(oauthSignInError("constructor")).toBeNull();
+});

@@ -38,9 +38,9 @@ export default function PollsPanel({
     options: string[],
     anonymous: boolean,
     opts: PollCreateOptions,
-  ) => Promise<void>;
-  onVote: (pollId: string, selection: number | number[]) => Promise<void>;
-  onClosePoll: (pollId: string) => Promise<void>;
+  ) => Promise<unknown>;
+  onVote: (pollId: string, selection: number | number[]) => Promise<unknown>;
+  onClosePoll: (pollId: string) => Promise<unknown>;
   onSetParticipation: (patch: SetParticipationPatch) => Promise<void>;
   onClose: () => void;
 }) {
@@ -70,7 +70,7 @@ export default function PollsPanel({
     return () => clearInterval(timer);
   }, [hasTimedOpenPoll]);
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
@@ -129,16 +129,16 @@ export default function PollsPanel({
   const votingPaused = isStudent && !participation.pollVotingEnabled;
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/70 shadow-2xl backdrop-blur-xl">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-2xl backdrop-blur-xl">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
           <BarChart3 className="h-4 w-4" /> Polls
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close polls"
-          className="rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
@@ -146,9 +146,9 @@ export default function PollsPanel({
 
       <div className="slim-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3">
         {canCreate && (
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3">
-            <h3 className="text-sm font-bold text-white">Participation</h3>
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+          <div className="space-y-2 rounded-2xl border border-line bg-soft p-3">
+            <h3 className="text-sm font-bold text-ink">Participation</h3>
+            <label className="flex items-center gap-2 text-xs font-semibold text-secondary">
               <input
                 type="checkbox"
                 checked={participation.reactionsEnabled}
@@ -161,7 +161,7 @@ export default function PollsPanel({
               />
               Allow reactions
             </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <label className="flex items-center gap-2 text-xs font-semibold text-secondary">
               <input
                 type="checkbox"
                 checked={participation.pollVotingEnabled}
@@ -174,20 +174,20 @@ export default function PollsPanel({
               />
               Allow poll voting
             </label>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Paused items stay off for students only — moderators are never blocked.
             </p>
           </div>
         )}
         {canCreate && (
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3">
-            <h3 className="text-sm font-bold text-white">New poll</h3>
+          <div className="space-y-2 rounded-2xl border border-line bg-soft p-3">
+            <h3 className="text-sm font-bold text-ink">New poll</h3>
             <input
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask a question…"
               maxLength={200}
-              className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
             />
             {options.map((option, i) => (
               <div key={i} className="flex items-center gap-2">
@@ -207,7 +207,7 @@ export default function PollsPanel({
                   onChange={(e) => setOption(i, e.target.value)}
                   placeholder={"Option " + (i + 1)}
                   maxLength={100}
-                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
                 />
                 {options.length > 2 && (
                   <button
@@ -215,7 +215,7 @@ export default function PollsPanel({
                     disabled={busy}
                     onClick={() => setOptions(options.filter((_, j) => j !== i))}
                     aria-label={"Remove option " + (i + 1)}
-                    className="shrink-0 rounded-full px-2 py-1 text-sm font-bold text-zinc-400 hover:bg-white/10 hover:text-white disabled:opacity-40"
+                    className="shrink-0 rounded-full px-2 py-1 text-sm font-bold text-muted hover:bg-soft hover:text-ink disabled:opacity-40"
                   >
                     ✕
                   </button>
@@ -227,17 +227,17 @@ export default function PollsPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => setOptions([...options, ""])}
-                className="rounded-lg px-2 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-40"
+                className="rounded-lg px-2 py-1.5 text-xs font-semibold text-accent-text hover:bg-emerald-500/10 disabled:opacity-40"
               >
                 + Add option
               </button>
             )}
             {isQuiz && (
-              <p className="text-xs font-semibold text-zinc-300">
+              <p className="text-xs font-semibold text-secondary">
                 Correct answer — pick the radio next to the right option.
               </p>
             )}
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <label className="flex items-center gap-2 text-xs font-semibold text-secondary">
               <input
                 type="checkbox"
                 checked={anonymous}
@@ -247,7 +247,7 @@ export default function PollsPanel({
               />
               Anonymous — show counts only, never who voted
             </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <label className="flex items-center gap-2 text-xs font-semibold text-secondary">
               <input
                 type="checkbox"
                 checked={allowMultiple}
@@ -257,7 +257,7 @@ export default function PollsPanel({
               />
               Allow multiple answers
             </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-zinc-300">
+            <label className="flex items-center gap-2 text-xs font-semibold text-secondary">
               <input
                 type="checkbox"
                 checked={isQuiz}
@@ -277,22 +277,22 @@ export default function PollsPanel({
               placeholder="Time limit in minutes (optional)"
               inputMode="numeric"
               maxLength={3}
-              className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
             />
             <button
               type="button"
               disabled={busy || !question.trim()}
               onClick={create}
-              className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+              className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
             >
               Create poll
             </button>
           </div>
         )}
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        {error && <p className="text-xs text-danger">{error}</p>}
 
         {sorted.length === 0 && (
-          <p className="py-6 text-center text-sm text-zinc-400">No polls yet.</p>
+          <p className="py-6 text-center text-sm text-muted">No polls yet.</p>
         )}
         {sorted.map((poll) => (
           <PollCard
@@ -337,9 +337,9 @@ function PollCard({
   canCreate: boolean;
   votingPaused: boolean;
   busy: boolean;
-  run: (fn: () => Promise<void>) => Promise<void>;
-  onVote: (pollId: string, selection: number | number[]) => Promise<void>;
-  onClosePoll: (pollId: string) => Promise<void>;
+  run: (fn: () => Promise<unknown>) => Promise<void>;
+  onVote: (pollId: string, selection: number | number[]) => Promise<unknown>;
+  onClosePoll: (pollId: string) => Promise<unknown>;
   now: number;
 }) {
   const open = poll.status === "open";
@@ -367,29 +367,29 @@ function PollCard({
     return (
       <div key={i} className="space-y-0.5">
         <div className="flex items-center justify-between gap-2 text-sm">
-          <span className="min-w-0 truncate font-semibold text-white">
+          <span className="min-w-0 truncate font-semibold text-ink">
             {option}
             {voteIncludes(myVote, i) && (
-              <span className="ml-2 text-xs font-bold text-emerald-300">Your vote</span>
+              <span className="ml-2 text-xs font-bold text-accent-text">Your vote</span>
             )}
             {isCorrect && (
-              <span className="ml-2 text-xs font-bold text-emerald-300">
+              <span className="ml-2 text-xs font-bold text-accent-text">
                 ✓ Correct answer
               </span>
             )}
           </span>
-          <span className="shrink-0 text-xs text-zinc-400">
+          <span className="shrink-0 text-xs text-muted">
             {count} · {pct}%
           </span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+        <div className="h-2 overflow-hidden rounded-full bg-soft">
           <div
-            className="h-full rounded-full bg-emerald-500"
+            className="h-full rounded-full bg-accent-hover"
             style={{ width: pct + "%" }}
           />
         </div>
         {voters.length > 0 && (
-          <p className="truncate text-xs text-zinc-500">{voters.join(", ")}</p>
+          <p className="truncate text-xs text-muted">{voters.join(", ")}</p>
         )}
       </div>
     );
@@ -400,7 +400,7 @@ function PollCard({
       {poll.options.map((option, i) => (
         <label
           key={i}
-          className="flex items-center gap-2 rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm font-semibold text-white"
+          className="flex items-center gap-2 rounded-xl border border-line bg-soft px-3 py-2 text-sm font-semibold text-ink"
         >
           <input
             type="checkbox"
@@ -416,7 +416,7 @@ function PollCard({
         type="button"
         disabled={busy || votingPaused || selected.length === 0}
         onClick={() => void run(() => onVote(poll.id, [...selected]))}
-        className="w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+        className="w-full rounded-xl bg-accent px-3 py-2 text-sm font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
       >
         {label}
       </button>
@@ -424,9 +424,9 @@ function PollCard({
   );
 
   return (
-    <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3">
+    <div className="space-y-2 rounded-2xl border border-line bg-soft p-3">
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 flex-1 text-sm font-bold text-white">{poll.question}</p>
+        <p className="min-w-0 flex-1 text-sm font-bold text-ink">{poll.question}</p>
         <div className="flex shrink-0 items-center gap-1">
           {poll.isQuiz && (
             <span className="rounded-full bg-violet-600/20 px-2 py-0.5 text-[11px] font-bold text-violet-300">
@@ -434,32 +434,32 @@ function PollCard({
             </span>
           )}
           {poll.allowMultiple && (
-            <span className="rounded-full bg-sky-600/20 px-2 py-0.5 text-[11px] font-bold text-sky-300">
+            <span className="rounded-full bg-sky-600/20 px-2 py-0.5 text-[11px] font-bold text-info">
               Multiple answers
             </span>
           )}
           <span
             className={
-              "rounded-full px-2 py-0.5 text-[11px] font-bold " +
-              (open ? "bg-emerald-600/20 text-emerald-300" : "bg-zinc-700/60 text-zinc-300")
+ "rounded-full px-2 py-0.5 text-[11px] font-bold " +
+              (open ? "bg-emerald-600/20 text-accent-text" : "bg-zinc-700/60 text-secondary")
             }
           >
             {open ? "Open" : "Closed"}
           </span>
         </div>
       </div>
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-muted">
         By {poll.createdBy.name}
         {poll.anonymous ? " · Anonymous" : ""} · {poll.totalVotes} vote
         {poll.totalVotes === 1 ? "" : "s"}
       </p>
       {open && remaining !== null && (
-        <p className="text-xs font-semibold text-amber-300">
+        <p className="text-xs font-semibold text-warning">
           {"Time remaining: " + remaining}
         </p>
       )}
       {open && votingPaused && (
-        <p className="text-xs font-semibold text-amber-300">Voting is paused by the teacher</p>
+        <p className="text-xs font-semibold text-warning">Voting is paused by the teacher</p>
       )}
       <div className="space-y-1.5">
         {open && !poll.allowMultiple && !voted &&
@@ -469,7 +469,7 @@ function PollCard({
               type="button"
               disabled={busy || votingPaused}
               onClick={() => void run(() => onVote(poll.id, i))}
-              className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-left text-sm font-semibold text-white transition hover:border-emerald-500 hover:bg-zinc-700 disabled:opacity-40"
+              className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-left text-sm font-semibold text-ink transition hover:border-accent hover:bg-hover disabled:opacity-40"
             >
               {option}
             </button>
@@ -481,7 +481,7 @@ function PollCard({
       </div>
       {open && poll.allowMultiple && voted && multiPicker("Update vote")}
       {isQuizClosed && correctCount !== null && poll.correctOptionIndex !== undefined && (
-        <p className="text-xs font-semibold text-emerald-300">
+        <p className="text-xs font-semibold text-accent-text">
           {correctCount + " of " + poll.totalVotes + " answered correctly"}
         </p>
       )}
@@ -490,7 +490,7 @@ function PollCard({
           type="button"
           disabled={busy}
           onClick={() => void run(() => onClosePoll(poll.id))}
-          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+          className="rounded-lg px-2 py-1.5 text-xs font-semibold text-danger hover:bg-red-500/10 disabled:opacity-40"
         >
           Close poll
         </button>

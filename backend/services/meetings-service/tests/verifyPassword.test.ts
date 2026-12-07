@@ -21,7 +21,7 @@ vi.mock("../src/store/meetingStore.js", () => ({
   cancelMeeting: vi.fn(),
   createMeeting: vi.fn(),
   duplicateMeeting: vi.fn(),
-  findAttendanceReport: vi.fn(),
+  findAttendanceReports: vi.fn(),
   findMeetingByCode: mocks.findMeetingByCode,
   listMeetings: vi.fn(),
   saveAttendanceReport: vi.fn(),

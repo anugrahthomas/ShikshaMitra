@@ -1,3 +1,4 @@
+import type { ClassroomFormat } from "./classroomFormats.ts";
 import type { types as mc } from "mediasoup-client";
 
 /** Mirror of the media-service signaling protocol (see its README). */
@@ -115,6 +116,8 @@ export interface JoinAck {
   /** the room's current participation flags when this client joined
    *  (both default true when absent) */
   participation?: ParticipationState;
+  format?: ClassroomFormat;
+  presenterIds?: string[];
   /** the room chat history when this client joined (oldest first,
    *  capped at 50 by the server); the admit ack carries it too */
   chatHistory?: ChatMessageIn[];

@@ -18,6 +18,7 @@ export interface MeetingPublic {
   ownerId: string;
   ownerName: string;
   type: string;
+  format: "interactive" | "audio-only" | "webinar" | "large-classroom";
   status: string;
   startAt: string;
   endAt: string | null;
@@ -46,6 +47,7 @@ export function toPublic(row: MeetingRow): MeetingPublic {
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     type: row.type,
+    format: row.format === "webinar" || row.format === "large-classroom" || row.format === "audio-only" ? row.format : "interactive",
     status: row.status,
     startAt: row.startAt.toISOString(),
     endAt: row.endAt ? row.endAt.toISOString() : null,
@@ -94,6 +96,7 @@ export async function createMeeting(input: CreateMeetingInput): Promise<MeetingR
     ownerId: input.ownerId,
     ownerName: input.ownerName,
     type: isInstant ? "instant" : "scheduled",
+    format: input.format ?? "interactive",
     status: "scheduled",
     startAt,
     endAt,
@@ -164,6 +167,7 @@ export async function listMeetings(
 
 export async function updateMeeting(code: string, patch: UpdateMeetingBody): Promise<MeetingRow> {
   const data: Prisma.MeetingUpdateInput = {};
+  if (patch.format !== undefined) data.format = patch.format;
   if (patch.title !== undefined) data.title = patch.title;
   if (patch.description !== undefined) data.description = patch.description;
   if (patch.startAt !== undefined) data.startAt = new Date(patch.startAt);
@@ -172,7 +176,7 @@ export async function updateMeeting(code: string, patch: UpdateMeetingBody): Pro
   if (patch.requireHostFirst !== undefined) data.requireHostFirst = patch.requireHostFirst;
   if (patch.preventDuplicates !== undefined) data.preventDuplicates = patch.preventDuplicates;
   if (patch.recurrence !== undefined) {
-    data.recurrence = patch.recurrence ? { ...patch.recurrence } : Prisma.JsonNull;
+    data.recurrence = patch.recurrence ? { ...patch.recurrence } : null;
   }
   if (patch.password !== undefined) {
     data.passwordHash = patch.password === "" ? null : await hashMeetingPassword(patch.password);
@@ -214,49 +218,36 @@ export function toPublicAttendance(row: AttendanceReport): AttendanceReportPubli
   };
 }
 
-/**
- * Store a finished report, keyed by meeting code. A re-post (a room
- * closed twice, or a meeting run again) replaces the previous report —
- * the latest run is the one teachers see.
- */
+/** Store each run separately using its actual start time as a stable key. */
 export async function saveAttendanceReport(
   meetingCode: string,
-  report: {
-    roomId: string;
-    startedAt: number;
-    endedAt: number;
-    attendees: unknown;
-    qualitySummary?: unknown;
-  },
+  report: { roomId: string; startedAt: number; endedAt: number; attendees: unknown; qualitySummary?: unknown },
 ): Promise<AttendanceReport> {
-  return prisma.attendanceReport.upsert({
-    where: { meetingCode },
-    create: {
-      meetingCode,
-      roomId: report.roomId,
-      startedAt: new Date(report.startedAt),
-      endedAt: new Date(report.endedAt),
-      attendees: report.attendees as Prisma.InputJsonValue,
-      qualitySummary:
-        report.qualitySummary === undefined
-          ? Prisma.JsonNull
-          : (report.qualitySummary as Prisma.InputJsonValue),
-    },
-    update: {
-      roomId: report.roomId,
-      startedAt: new Date(report.startedAt),
-      endedAt: new Date(report.endedAt),
-      attendees: report.attendees as Prisma.InputJsonValue,
-      qualitySummary:
-        report.qualitySummary === undefined
-          ? Prisma.JsonNull
-          : (report.qualitySummary as Prisma.InputJsonValue),
-    },
-  });
+  const startedAt = new Date(report.startedAt);
+  const payload = {
+    roomId: report.roomId,
+    endedAt: new Date(report.endedAt),
+    attendees: report.attendees as Prisma.InputJsonValue,
+    qualitySummary: report.qualitySummary == null ? null : report.qualitySummary as Prisma.InputJsonValue,
+  };
+  const key = { meetingCode_startedAt: { meetingCode, startedAt } };
+  try {
+    return await prisma.attendanceSession.upsert({ where: key, create: { meetingCode, startedAt, ...payload }, update: payload });
+  } catch (error) {
+    if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+    return prisma.attendanceSession.update({ where: key, data: payload });
+  }
 }
 
-export async function findAttendanceReport(meetingCode: string): Promise<AttendanceReport | null> {
-  return prisma.attendanceReport.findUnique({ where: { meetingCode } });
+export async function findAttendanceReports(meetingCode: string): Promise<AttendanceReport[]> {
+  const [sessions, legacy] = await Promise.all([
+    prisma.attendanceSession.findMany({ where: { meetingCode }, orderBy: { startedAt: "desc" }, take: 50 }),
+    prisma.attendanceReport.findUnique({ where: { meetingCode } }),
+  ]);
+  if (legacy && !sessions.some(({ startedAt }) => startedAt.getTime() === legacy.startedAt.getTime())) {
+    return [...sessions, legacy].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime()).slice(0, 50);
+  }
+  return sessions;
 }
 
 /** Duplicate: a fresh code, same schedule and settings, title gains " (copy)".
@@ -269,6 +260,7 @@ export async function duplicateMeeting(row: MeetingRow): Promise<MeetingRow> {
     ownerId: row.ownerId,
     ownerName: row.ownerName,
     type: row.type,
+    format: row.format,
     status: "scheduled",
     startAt: row.startAt,
     endAt: row.endAt,

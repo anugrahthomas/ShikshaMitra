@@ -23,10 +23,10 @@ const BAR_COLORS: Record<QualityLevel, string> = {
 };
 
 const TEXT_COLORS: Record<QualityLevel, string> = {
-  excellent: "text-emerald-400",
-  good: "text-emerald-400",
+  excellent: "text-accent-text",
+  good: "text-accent-text",
   fair: "text-amber-400",
-  poor: "text-red-400",
+  poor: "text-danger",
 };
 
 const FILLED_BARS: Record<QualityLevel, number> = {
@@ -50,7 +50,7 @@ export default function ConnectionQualityBadge({
   const level = qualityLevel(sample);
   const filled = level ? FILLED_BARS[level] : 0;
   const barColor = level ? BAR_COLORS[level] : "bg-zinc-600";
-  const textColor = level ? TEXT_COLORS[level] : "text-zinc-400";
+  const textColor = level ? TEXT_COLORS[level] : "text-muted";
   const label = level ? LABELS[level] : "Checking…";
   return (
     <button
@@ -59,7 +59,7 @@ export default function ConnectionQualityBadge({
       title="Connection quality — tap for details"
       aria-label="Connection quality details"
       className={
-        "flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-3 py-1.5 backdrop-blur-xl transition hover:bg-white/20 " +
+    "flex items-center gap-1.5 rounded-full border border-line bg-soft px-3 py-1.5 backdrop-blur-xl transition hover:bg-hover " +
         (open ? "ring-2 ring-sky-500/60" : "")
       }
     >

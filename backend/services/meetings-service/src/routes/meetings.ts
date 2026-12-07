@@ -6,7 +6,7 @@ import {
   cancelMeeting,
   createMeeting,
   duplicateMeeting,
-  findAttendanceReport,
+  findAttendanceReports,
   findMeetingByCode,
   listMeetings,
   saveAttendanceReport,
@@ -196,12 +196,13 @@ router.get("/:code/attendance", requireAuth, requireTeacher, async (req, res, ne
       res.status(404).json({ error: "meeting not found" });
       return;
     }
-    const report = await findAttendanceReport(req.params.code);
+    const reports = await findAttendanceReports(req.params.code);
+    const report = reports[0];
     if (!report) {
       res.status(404).json({ error: "no attendance report for this meeting yet" });
       return;
     }
-    res.json({ report: toPublicAttendance(report) });
+    res.json({ report: toPublicAttendance(report), reports: reports.map(toPublicAttendance) });
   } catch (err) {
     next(err);
   }
@@ -212,7 +213,7 @@ router.get("/:code/attendance", requireAuth, requireTeacher, async (req, res, ne
  * POSTs this when a room closes, authenticated by the shared
  * INTERNAL_API_KEY (x-internal-api-key header) — no user token exists
  * at room close. The report's meetingId must match the :code, the
- * meeting must exist, and a re-post replaces the previous report.
+ * meeting must exist. Reposts update only the same run.
  */
 router.post("/:code/attendance", requireInternalKey, async (req, res, next) => {
   try {

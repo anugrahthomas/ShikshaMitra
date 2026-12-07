@@ -56,11 +56,11 @@ export default function SignupPage() {
     : null;
 
   return (
-    <AuthShell title="Create account" subtitle="Sign up to join the call.">
+    <AuthShell title="Create account" subtitle="Join your classroom and see your schedule.">
       <form onSubmit={submit} className="space-y-4">
         <FormError message={error ? apiErrorMessage(error) : null} />
         {inviteNote && (
-          <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+          <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-accent-text">
             {inviteNote}
           </p>
         )}
@@ -98,9 +98,9 @@ export default function SignupPage() {
       <div className="mt-6 space-y-4">
         <Divider />
         <OAuthButtons label="Continue" />
-        <p className="text-center text-sm text-zinc-400">
+        <p className="text-center text-sm text-muted">
           Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-white hover:underline">
+          <Link to="/login" className="font-semibold text-ink hover:underline">
             Log in
           </Link>
         </p>

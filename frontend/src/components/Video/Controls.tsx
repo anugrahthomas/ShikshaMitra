@@ -1,11 +1,10 @@
+import type { CameraEffect } from "../../call/cameraEffects.ts";
 import {
   BarChart3,
   Captions,
-  CaptionsOff,
   Check,
   ChevronDown,
   Circle,
-  Ear,
   FaceSlightlySmiling,
   Hand,
   LayoutGrid,
@@ -19,10 +18,10 @@ import {
   Users,
   Video,
   VideoOff,
-  X,
+  Ellipsis,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   REACTION_EMOJIS,
   SUBTITLE_PAIRS,
@@ -38,6 +37,10 @@ import {
 
 export interface ControlsProps {
   micOn: boolean;
+  canUseMic: boolean;
+  canUseCamera: boolean;
+  cameraEffect: CameraEffect;
+  onCameraEffect: (effect: CameraEffect) => Promise<void>;
   camOn: boolean;
   sharingScreen: boolean;
   chatOpen: boolean;
@@ -68,6 +71,8 @@ export interface ControlsProps {
   pollsOpen: boolean;
   openPollCount: number;
   onTogglePolls: () => void;
+  onToggleQuestions: () => void;
+  questionsOpen: boolean;
   /** breakout rooms (Module 6): host-only button + panel state */
   breakoutOpen: boolean;
   canManageBreakouts: boolean;
@@ -96,6 +101,10 @@ export interface ControlsProps {
 
 const Controls = ({
   micOn,
+  canUseMic,
+  canUseCamera,
+  cameraEffect,
+  onCameraEffect,
   camOn,
   sharingScreen,
   chatOpen,
@@ -123,6 +132,8 @@ const Controls = ({
   pollsOpen,
   openPollCount,
   onTogglePolls,
+  onToggleQuestions,
+  questionsOpen,
   breakoutOpen,
   canManageBreakouts,
   onToggleBreakouts,
@@ -139,28 +150,28 @@ const Controls = ({
   onSelectAudioOutput,
   onLeave,
 }: ControlsProps) => {
-  const [reactions, setReactions] = useState(false);
   // Device picker: which popover is open (mic popover also holds the
   // Speaker section), the enumerated devices, and whether a switch
   // is in flight (the picker is disabled until it lands, so two
   // tracks are never live at once).
-  const [deviceMenu, setDeviceMenu] = useState<"mic" | "cam" | null>(null);
+  const [menu, setMenu] = useState<"mic" | "cam" | "language" | "more" | "reactions" | null>(null);
   const [devices, setDevices] = useState<DeviceLists>({
     audioInputs: [],
     videoInputs: [],
     audioOutputs: [],
   });
+  const [cameraEffectError, setCameraEffectError] = useState("");
   const [switching, setSwitching] = useState(false);
   const barRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
 
   const refreshDevices = useCallback(async () => {
     setDevices(await listMediaDevices());
   }, []);
 
-  // Lists refresh on mount and whenever a device is plugged in or
-  // removed while the bar is up.
+  // Opening a device menu loads the list. Refresh if the hardware changes.
   useEffect(() => {
-    void refreshDevices();
     const onChange = () => {
       void refreshDevices();
     };
@@ -170,15 +181,19 @@ const Controls = ({
     };
   }, [refreshDevices]);
 
-  // Close the device popover on Escape or a click outside the bar.
+  // Close the popover on Escape or a click outside the bar.
   useEffect(() => {
-    if (!deviceMenu) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDeviceMenu(null);
+    if (!menu) return;
+    popoverRef.current?.querySelector<HTMLElement>("button:not(:disabled), input, select")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMenu(null);
+        triggerRef.current?.focus();
+      }
     };
     const onPointerDown = (e: MouseEvent) => {
       if (barRef.current && !barRef.current.contains(e.target as Node)) {
-        setDeviceMenu(null);
+        setMenu(null);
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -187,11 +202,12 @@ const Controls = ({
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("mousedown", onPointerDown);
     };
-  }, [deviceMenu]);
+  }, [menu]);
 
   const openDeviceMenu = (which: "mic" | "cam") => {
+    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     void refreshDevices();
-    setDeviceMenu((current) => (current === which ? null : which));
+    setMenu((current) => (current === which ? null : which));
   };
 
   // A failed switch leaves the menu open so another device can be tried.
@@ -201,7 +217,8 @@ const Controls = ({
     try {
       if (kind === "mic") await onSwitchMicrophone(device.deviceId);
       else await onSwitchCamera(device.deviceId);
-      setDeviceMenu(null);
+      setMenu(null);
+      triggerRef.current?.focus();
     } catch {
       /* keep the menu open for another try */
     } finally {
@@ -211,7 +228,8 @@ const Controls = ({
 
   const chooseSpeaker = (device: DeviceOption) => {
     onSelectAudioOutput(device.deviceId);
-    setDeviceMenu(null);
+    setMenu(null);
+    triggerRef.current?.focus();
   };
 
   // The live device, for the checkmark: the stored choice when it is
@@ -230,302 +248,199 @@ const Controls = ({
     SUBTITLE_PAIRS.find((p) => p.source === subtitleSource && p.target === subtitleTarget) ??
     SUBTITLE_PAIRS[0];
 
+  const toggleMenu = (next: "language" | "more") => {
+    triggerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMenu((current) => current === next ? null : next);
+  };
+
+  const runTool = (action: () => void) => {
+    setMenu(null);
+    triggerRef.current?.focus();
+    action();
+  };
+
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.3 }}
-      exit={{ opacity: 0, scale: 0 }}
-      className="absolute bottom-4 w-full flex justify-center items-center px-2"
-    >
-      {/* Relative wrapper: anchors the emoji panel and the device
-          popovers without clipping them. */}
-      <div ref={barRef} className="relative w-fit max-w-full">
-        <AnimatePresence>
-          {deviceMenu && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="absolute left-0 bottom-full z-10 mb-2 w-72 max-w-[calc(100vw-2rem)] rounded-3xl bg-zinc-900 p-3 shadow-2xl shadow-black/50 ring-1 ring-white/10"
-            >
-              {deviceMenu === "mic" ? (
-                <>
-                  <DeviceSection
-                    title="Microphone"
-                    devices={devices.audioInputs}
-                    activeId={activeMicId}
-                    disabled={switching}
-                    onChoose={(d) => void chooseDevice("mic", d)}
-                  />
-                  {supportsAudioOutput() && (
-                    <DeviceSection
-                      title="Speaker"
-                      devices={devices.audioOutputs}
-                      activeId={activeSpeakerId}
-                      disabled={false}
-                      onChoose={chooseSpeaker}
-                    />
-                  )}
-                </>
-              ) : (
-                <DeviceSection
-                  title="Camera"
-                  devices={devices.videoInputs}
-                  activeId={activeCamId}
-                  disabled={switching}
-                  onChoose={(d) => void chooseDevice("cam", d)}
-                />
-              )}
-              {switching && (
-                <p className="px-2 pt-1 text-xs font-semibold text-zinc-400">Switching…</p>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <AnimatePresence>
-          {reactions && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="absolute inset-x-0 -top-16 z-10 p-3 sm:p-4 rounded-t-4xl bg-black/20"
-            >
-              <div className="flex items-center gap-3 overflow-x-auto">
-                {REACTION_EMOJIS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    title={"Send " + emoji + " reaction"}
-                    onClick={() => {
-                      if (reactionsPaused) return;
-                      onSendReaction(emoji);
-                      setReactions(false);
-                    }}
-                    className="h-8 w-8 shrink-0 flex items-center justify-center bg-white/10 hover:bg-black/40 rounded-full cursor-pointer scale-130"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Scrolls horizontally on narrow screens so all 9 buttons stay reachable. */}
-        <div className="max-w-full overflow-x-auto">
-          <div
-            className={`p-2 sm:p-4 w-fit flex gap-2 sm:gap-4 items-center bg-black/20 backdrop-blur-xs text-white shadow-2xs shadow-white/10 border-t border-white/5 ${reactions ? "rounded-b-4xl" : "rounded-full"}`}
+    <div ref={barRef} className="relative z-30 flex justify-center border-t border-line bg-surface px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4">
+      <AnimatePresence>
+        {menu && (
+          <motion.div
+            key={menu}
+            ref={popoverRef}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            className="absolute bottom-full right-2 mb-2 max-h-[min(55dvh,26rem)] w-72 max-w-[calc(100%-1rem)] overflow-auto rounded-panel border border-line bg-surface p-3 shadow-2xl sm:right-auto"
           >
-            <div
-              className={`pr-1 sm:pr-2 w-fit flex items-center justify-center rounded-full gap-1 sm:gap-2 ${mute ? "bg-red-700 hover:bg-red-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <button
-                onClick={onToggleMic}
-                title={mute ? "Unmute microphone" : "Mute microphone"}
-                className={`p-3 sm:p-4 rounded-full cursor-pointer ${mute ? "bg-red-500 hover:bg-red-600" : "bg-black/50 hover:bg-white/20"}`}
-              >
-                {mute ? <MicOff size={20} /> : <Mic size={20} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => openDeviceMenu("mic")}
-                title="Choose microphone and speaker"
-                aria-label="Choose microphone and speaker"
-                aria-expanded={deviceMenu === "mic"}
-                className="p-2 rounded-full cursor-pointer bg-black/50 hover:bg-white/20"
-              >
-                <ChevronDown size={16} />
-              </button>
-            </div>
-
-            <div
-              className={`pr-1 sm:pr-2 w-fit flex items-center justify-center rounded-full gap-1 sm:gap-2 ${videoOff ? "bg-red-700 hover:bg-red-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <button
-                onClick={onToggleCamera}
-                title={videoOff ? "Turn camera on" : "Turn camera off"}
-                className={`p-3 sm:p-4 rounded-full cursor-pointer ${videoOff ? "bg-red-500 hover:bg-red-600" : "bg-black/50 hover:bg-white/20"}`}
-              >
-                {videoOff ? <VideoOff size={20} /> : <Video size={20} />}
-              </button>
-              <button
-                type="button"
-                onClick={() => openDeviceMenu("cam")}
-                title="Choose camera"
-                aria-label="Choose camera"
-                aria-expanded={deviceMenu === "cam"}
-                className="p-2 rounded-full cursor-pointer bg-black/50 hover:bg-white/20"
-              >
-                <ChevronDown size={16} />
-              </button>
-            </div>
-
-            <button
-              onClick={onToggleScreen}
-              title={sharingScreen ? "Stop sharing screen" : "Share screen"}
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${sharingScreen ? "bg-sky-600 hover:bg-sky-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <MonitorUp size={20} />
-            </button>
-
-            <button
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${reactions ? "bg-amber-800 hover:bg-yellow-800" : "bg-white/10 hover:bg-black/40"}`}
-              onClick={() => setReactions(!reactions)}
-              disabled={reactionsPaused}
-              title={reactionsPaused ? "Reactions are paused by the teacher" : "Send a reaction"}
-            >
-              <FaceSlightlySmiling size={20} />
-            </button>
-
-            <button
-              onClick={onToggleHandRaise}
-              title={handRaised ? "Lower hand" : "Raise hand"}
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${handRaised ? "bg-sky-600 hover:bg-sky-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <Hand size={20} />
-            </button>
-
-            <button
-              onClick={() => onToggleSubtitles(!subtitlesOn)}
-              title={
-                subtitlesOn
-                  ? "Turn live subtitles off"
-                  : "Turn live subtitles on (" +
-                    subtitlePair.sourceName +
-                    " speech to " +
-                    subtitlePair.targetName +
-                    ")"
-              }
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${subtitlesOn ? "bg-emerald-600 hover:bg-emerald-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              {subtitlesOn ? <Captions size={20} /> : <CaptionsOff size={20} />}
-            </button>
-
-            {subtitlesOn && (
-              <select
-                value={subtitleSource + "-" + subtitleTarget}
-                onChange={(e) => {
-                  const pair = SUBTITLE_PAIRS.find(
-                    (p) => p.source + "-" + p.target === e.target.value,
-                  );
-                  if (pair) onSubtitlePairChange(pair.source, pair.target);
-                }}
-                title="Subtitle language"
-                className="cursor-pointer rounded-full bg-white/10 px-3 py-3 text-sm font-semibold text-white outline-none hover:bg-black/40"
-              >
-                {SUBTITLE_PAIRS.map((p) => (
-                  <option
-                    key={p.source + "-" + p.target}
-                    value={p.source + "-" + p.target}
-                    className="text-zinc-900"
-                  >
-                    {p.sourceName} to {p.targetName}
-                  </option>
-                ))}
-              </select>
+            {menu === "mic" && (
+              <>
+                <DeviceSection title="Microphone" devices={devices.audioInputs} activeId={activeMicId} disabled={switching} onChoose={(d) => void chooseDevice("mic", d)} />
+                {supportsAudioOutput() && (
+                  <DeviceSection title="Speaker" devices={devices.audioOutputs} activeId={activeSpeakerId} disabled={false} onChoose={chooseSpeaker} />
+                )}
+              </>
             )}
-
-            <button
-              onClick={onToggleTranslatedVoice}
-              title={translatedVoiceOn ? "Hear the original audio" : "Hear the translated " + subtitlePair.targetName + " voice"}
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${translatedVoiceOn ? "bg-indigo-600 hover:bg-indigo-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <Ear size={20} />
-            </button>
-
-            <button
-              onClick={onToggleChat}
-              title={chatOpen ? "Close chat" : "Open chat"}
-              className={`relative p-3 sm:p-4 rounded-full cursor-pointer ${chatOpen ? "bg-blue-600 hover:bg-blue-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              {chatOpen ? <X size={20} /> : <MessageCircle size={20} />}
-              {!chatOpen && unread > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 text-[11px] font-bold text-zinc-900">
-                  {unread > 99 ? "99+" : unread}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={onTogglePolls}
-              title={pollsOpen ? "Close polls" : "Open polls"}
-              className={`relative p-3 sm:p-4 rounded-full cursor-pointer ${pollsOpen ? "bg-fuchsia-600 hover:bg-fuchsia-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <BarChart3 size={20} />
-              {!pollsOpen && openPollCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1 text-[11px] font-bold text-zinc-900">
-                  {openPollCount > 99 ? "99+" : openPollCount}
-                </span>
-              )}
-            </button>
-
-            {canManageBreakouts && (
-              <button
-                onClick={onToggleBreakouts}
-                title={breakoutOpen ? "Close breakout rooms" : "Open breakout rooms"}
-                className={`p-3 sm:p-4 rounded-full cursor-pointer ${breakoutOpen ? "bg-violet-600 hover:bg-violet-800" : "bg-white/10 hover:bg-black/40"}`}
-              >
-                <Split size={20} />
-              </button>
+            {menu === "cam" && (
+              <DeviceSection title="Camera" devices={devices.videoInputs} activeId={activeCamId} disabled={switching} onChoose={(d) => void chooseDevice("cam", d)} />
             )}
-
-            <button
-              onClick={onTogglePeople}
-              title={peopleOpen ? "Close people" : "Open people"}
-              className={`relative p-3 sm:p-4 rounded-full cursor-pointer ${peopleOpen ? "bg-sky-600 hover:bg-sky-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <Users size={20} />
-              {dmUnread > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-emerald-600 px-1 text-[11px] font-bold text-white">
-                  {dmUnread > 99 ? "99+" : dmUnread}
-                </span>
-              )}
-            </button>
-
-            <button
-              onClick={onToggleLayoutMenu}
-              title={layoutMenuOpen ? "Close layout menu" : "Change layout"}
-              aria-label={layoutMenuOpen ? "Close layout menu" : "Layout menu"}
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${layoutMenuOpen ? "bg-purple-600 hover:bg-purple-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <LayoutGrid size={20} />
-            </button>
-
-            <button
-              onClick={onToggleWhiteboard}
-              title={whiteboardOpen ? "Close whiteboard" : "Open whiteboard"}
-              className={`p-3 sm:p-4 rounded-full cursor-pointer ${whiteboardOpen ? "bg-sky-600 hover:bg-sky-800" : "bg-white/10 hover:bg-black/40"}`}
-            >
-              <Pen size={20} />
-            </button>
-
-            {canRecord && (
-              <button
-                onClick={onToggleRecording}
-                title={isRecording ? "Stop recording" : "Start recording"}
-                className={`p-3 sm:p-4 rounded-full cursor-pointer ${isRecording ? "bg-red-600 hover:bg-red-800" : "bg-white/10 hover:bg-black/40"}`}
-              >
-                <Circle size={20} fill={isRecording ? "currentColor" : "none"} />
-              </button>
+            {menu === "cam" && (
+              <label className="mt-3 block space-y-2 border-t border-line pt-3 text-sm font-semibold">
+                Background effect
+                <select value={cameraEffect} disabled={switching} onChange={async (event) => {
+                  const effect = event.target.value as CameraEffect;
+                  setSwitching(true);
+                  setCameraEffectError("");
+                  try {
+                    await onCameraEffect(effect);
+                  } catch (failure) {
+                    setCameraEffectError(failure instanceof Error ? failure.message : "Couldn’t apply the effect.");
+                  } finally {
+                    setSwitching(false);
+                  }
+                }} className="ui-field">
+                  <option value="none">None</option>
+                  <option value="teal">Green screen · Teal</option>
+                  <option value="slate">Green screen · Slate</option>
+                </select>
+                <span className="block text-xs font-normal text-muted">Use a plain green backdrop. Preview the effect on your own tile.</span>
+                {cameraEffectError && <span role="alert" className="block text-xs text-danger">{cameraEffectError}</span>}
+              </label>
             )}
+            {switching && (menu === "mic" || menu === "cam") && (
+              <p className="px-2 pt-1 text-xs font-semibold text-muted" role="status">Switching…</p>
+            )}
+            {menu === "language" && (
+              <fieldset className="space-y-3">
+                <legend className="mb-2 px-1 text-sm font-bold">Class language</legend>
+                <label className="flex items-center justify-between rounded-xl bg-soft px-3 py-2.5 text-sm">
+                  Live subtitles
+                  <input type="checkbox" className="size-4 accent-accent" checked={subtitlesOn} onChange={(event) => onToggleSubtitles(event.target.checked)} />
+                </label>
+                {subtitlesOn && (
+                  <label className="block px-1 text-sm text-secondary">
+                    Subtitle language
+                    <select
+                      value={subtitleSource + "-" + subtitleTarget}
+                      onChange={(event) => {
+                        const pair = SUBTITLE_PAIRS.find((item) => item.source + "-" + item.target === event.target.value);
+                        if (pair) onSubtitlePairChange(pair.source, pair.target);
+                      }}
+                      className="ui-field mt-1.5"
+                    >
+                      {SUBTITLE_PAIRS.map((pair) => (
+                        <option key={pair.source + "-" + pair.target} value={pair.source + "-" + pair.target}>
+                          {pair.sourceName} to {pair.targetName}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <label className="flex items-center justify-between gap-2 rounded-xl bg-soft px-3 py-2.5 text-sm">
+                  Hear translated {subtitlePair.targetName} audio
+                  <input type="checkbox" className="size-4 shrink-0 accent-accent" checked={translatedVoiceOn} onChange={onToggleTranslatedVoice} />
+                </label>
+              </fieldset>
+            )}
+            {menu === "reactions" && (
+              <>
+                <p className="mb-2 px-1 text-sm font-bold">Send a reaction</p>
+                <div className="flex flex-wrap gap-1">
+                  {REACTION_EMOJIS.map((emoji) => (
+                    <button key={emoji} type="button" aria-label={"Send " + emoji + " reaction"} disabled={reactionsPaused} className="grid size-10 place-items-center rounded-xl bg-soft text-lg hover:bg-hover disabled:opacity-50" onClick={() => runTool(() => onSendReaction(emoji))}>
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+            {menu === "more" && (
+              <div className="grid gap-0.5">
+                <p className="px-2 pb-1 text-sm font-bold">Class tools</p>
+                {canUseCamera && <ToolAction className="md:hidden" icon={<MonitorUp size={17} />} onClick={() => runTool(onToggleScreen)}>{sharingScreen ? "Stop sharing" : "Share screen"}</ToolAction>}
+                <ToolAction className="md:hidden" icon={<Users size={17} />} onClick={() => runTool(onTogglePeople)}>{peopleOpen ? "Close people" : "People"}{dmUnread > 0 ? ` (${dmUnread})` : ""}</ToolAction>
+                <ToolAction className="md:hidden" icon={<MessageCircle size={17} />} onClick={() => runTool(onToggleChat)}>{chatOpen ? "Close chat" : "Chat"}{unread > 0 ? ` (${unread})` : ""}</ToolAction>
+                <ToolAction className="md:hidden" icon={<Captions size={17} />} onClick={() => setMenu("language")}>Language</ToolAction>
+                <ToolAction icon={<MessageCircle size={17} />} onClick={() => runTool(onToggleQuestions)}>{questionsOpen ? "Close Q&A" : "Q&A"}</ToolAction>
+                <ToolAction icon={<BarChart3 size={17} />} onClick={() => runTool(onTogglePolls)}>{pollsOpen ? "Close polls" : "Polls"}{openPollCount > 0 ? ` (${openPollCount} open)` : ""}</ToolAction>
+                <ToolAction icon={<Pen size={17} />} onClick={() => runTool(onToggleWhiteboard)}>{whiteboardOpen ? "Close whiteboard" : "Whiteboard"}</ToolAction>
+                <ToolAction icon={<FaceSlightlySmiling size={17} />} disabled={reactionsPaused} onClick={() => setMenu("reactions")}>{reactionsPaused ? "Reactions paused" : "Send a reaction"}</ToolAction>
+                <ToolAction icon={<LayoutGrid size={17} />} onClick={() => runTool(onToggleLayoutMenu)}>{layoutMenuOpen ? "Close layout" : "Change layout"}</ToolAction>
+                {canManageBreakouts && <ToolAction icon={<Split size={17} />} onClick={() => runTool(onToggleBreakouts)}>{breakoutOpen ? "Close breakout panel" : "Breakout rooms"}</ToolAction>}
+                {canRecord && <ToolAction icon={<Circle size={17} fill={isRecording ? "currentColor" : "none"} />} onClick={() => runTool(onToggleRecording)}>{isRecording ? "Stop recording" : "Start recording"}</ToolAction>}
+              </div>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-            <button
-              onClick={onLeave}
-              title="Leave call"
-              className="px-5 py-3 sm:px-8 sm:py-4 bg-red-600 hover:bg-red-800 rounded-full cursor-pointer"
-            >
-              <Phone size={20} className="rotate-135" />
-            </button>
-          </div>
+      <div className="flex max-w-full flex-wrap items-center justify-center gap-1 sm:gap-2" role="group" aria-label="Call controls">
+        <div className="flex items-center rounded-xl border border-line bg-soft">
+          <ControlButton label="Mic" disabled={!canUseMic} title={!canUseMic ? "Only presenters can use a microphone" : mute ? "Unmute microphone" : "Mute microphone"} active={mute} onClick={onToggleMic}>{mute ? <MicOff size={18} /> : <Mic size={18} />}</ControlButton>
+          <button type="button" onClick={() => openDeviceMenu("mic")} aria-expanded={menu === "mic"} title="Audio devices" aria-label="Audio devices" className="grid h-10 w-7 place-items-center rounded-lg hover:bg-hover"><ChevronDown size={14} /></button>
         </div>
+        {canUseCamera && <div className="flex items-center rounded-xl border border-line bg-soft">
+          <ControlButton label="Camera" title={videoOff ? "Turn camera on" : "Turn camera off"} active={videoOff} onClick={onToggleCamera}>{videoOff ? <VideoOff size={18} /> : <Video size={18} />}</ControlButton>
+          <button type="button" onClick={() => openDeviceMenu("cam")} aria-expanded={menu === "cam"} title="Camera devices" aria-label="Camera devices" className="grid h-10 w-7 place-items-center rounded-lg hover:bg-hover"><ChevronDown size={14} /></button>
+        </div>}
+
+        {canUseCamera && <ControlButton className="max-md:hidden" label="Share" title={sharingScreen ? "Stop sharing screen" : "Share screen"} active={sharingScreen} onClick={onToggleScreen}><MonitorUp size={18} /></ControlButton>}
+        <ControlButton label="Raise hand" title={handRaised ? "Lower hand" : "Raise hand"} active={handRaised} onClick={onToggleHandRaise}><Hand size={18} /></ControlButton>
+        <ControlButton className="max-md:hidden" label="People" active={peopleOpen} count={dmUnread} onClick={onTogglePeople}><Users size={18} /></ControlButton>
+        <ControlButton className="max-md:hidden" label="Chat" active={chatOpen} count={chatOpen ? 0 : unread} onClick={onToggleChat}><MessageCircle size={18} /></ControlButton>
+        <ControlButton className="max-md:hidden" label="Language" expanded={menu === "language"} onClick={() => toggleMenu("language")}><Captions size={18} /></ControlButton>
+        <ControlButton label="More" title="More class tools" expanded={menu === "more"} count={openPollCount} mobileCount={openPollCount + dmUnread + (chatOpen ? 0 : unread)} onClick={() => toggleMenu("more")}><Ellipsis size={20} /></ControlButton>
+        <ControlButton label="Leave" title="Leave call" className="bg-danger-fill text-on-accent hover:bg-danger-hover" onClick={onLeave}><Phone size={17} className="rotate-135" /></ControlButton>
       </div>
-    </motion.div>
+    </div>
   );
 };
 
-/** One labelled list inside a device popover, with a checkmark on
- *  the active device. */
+function ControlButton({ children, label, title = label, active, expanded, count = 0, mobileCount, disabled, onClick, className = "" }: {
+  children: ReactNode;
+  label: string;
+  title?: string;
+  disabled?: boolean;
+  active?: boolean;
+  expanded?: boolean;
+  count?: number;
+  mobileCount?: number;
+  onClick: () => void;
+  className?: string;
+}) {
+  const badgeClass = "absolute -right-0.5 -top-1 min-w-4 rounded-full bg-accent px-1 py-0.5 text-center text-[10px] leading-3 text-on-accent";
+  return (
+    <button
+      type="button"
+      title={title}
+      aria-label={(mobileCount ?? count) > 0 ? `${title} (${mobileCount ?? count})` : title}
+      aria-pressed={active}
+      aria-expanded={expanded}
+      disabled={disabled}
+      onClick={onClick}
+      className={`relative inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-semibold transition-colors hover:bg-hover disabled:opacity-50 sm:px-3 ${active || expanded ? "bg-hover text-accent-text" : ""} ${className}`}
+    >
+      {children}
+      <span className={label === "Leave" ? "max-[350px]:sr-only" : "max-lg:sr-only"}>{label}</span>
+      {count > 0 && <span aria-hidden="true" className={`${badgeClass} ${mobileCount === undefined ? "" : "max-md:hidden"}`}>{count > 99 ? "99+" : count}</span>}
+      {mobileCount !== undefined && mobileCount > 0 && <span aria-hidden="true" className={`${badgeClass} md:hidden`}>{mobileCount > 99 ? "99+" : mobileCount}</span>}
+    </button>
+  );
+}
+
+function ToolAction({ icon, children, onClick, disabled, className = "" }: {
+  icon: ReactNode;
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  className?: string;
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} className={`flex min-h-10 w-full items-center gap-2.5 rounded-lg px-2 text-left text-sm hover:bg-soft disabled:opacity-50 ${className}`}>
+      {icon}
+      <span>{children}</span>
+    </button>
+  );
+}
+
 function DeviceSection({
   title,
   devices,
@@ -541,11 +456,11 @@ function DeviceSection({
 }) {
   return (
     <div className="py-1">
-      <p className="px-2 pb-1 text-xs font-bold tracking-wide text-zinc-400 uppercase">
+      <p className="px-2 pb-1 text-xs font-bold tracking-wide text-muted uppercase">
         {title}
       </p>
       {devices.length === 0 ? (
-        <p className="px-2 py-1.5 text-sm text-zinc-500">
+        <p className="px-2 py-1.5 text-sm text-muted">
           {"No " + title.toLowerCase() + " found"}
         </p>
       ) : (
@@ -555,11 +470,11 @@ function DeviceSection({
             type="button"
             disabled={disabled}
             onClick={() => onChoose(d)}
-            className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm text-white hover:bg-white/10 disabled:opacity-50"
+            className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm text-ink hover:bg-soft disabled:opacity-50"
           >
             <span className="min-w-0 flex-1 truncate">{d.label}</span>
             {d.deviceId === activeId && (
-              <Check size={16} className="shrink-0 text-emerald-400" />
+              <Check size={16} className="shrink-0 text-accent-text" />
             )}
           </button>
         ))

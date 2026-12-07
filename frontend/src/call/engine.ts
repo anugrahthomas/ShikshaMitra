@@ -1,3 +1,7 @@
+import { createCameraEffect, supportsCameraEffects, type CameraEffect, type CameraEffectOutput } from "./cameraEffects.ts";
+import { canPublishClassroomMedia } from "./classroomFormats.ts";
+import type { ClassroomQuestion, QuestionAction, QuestionResponse } from "./questions.ts";
+import { entryInputKinds, type EntryMedia } from "./joinRoom.ts";
 import { Device, types as mc } from "mediasoup-client";
 import { io, type Socket } from "socket.io-client";
 import { store, type AppDispatch } from "../store/index.ts";
@@ -23,6 +27,15 @@ import {
   ownRoleSet,
   peerRoleChanged,
   peopleOpenChanged,
+  questionPanelChanged,
+  classroomFormatChanged,
+  presentersLoaded,
+  presenterChanged,
+  cameraEffectChanged,
+  questionsLoaded,
+  questionUpdated,
+  questionRemoved,
+  questionVoted,
   pollReceived,
   pollVoted,
   pollsOpenChanged,
@@ -194,6 +207,8 @@ export interface StartCallOpts {
   /** join token from verify-password (link page) — the media-service
    *  demands it for password meetings; in memory only, never stored */
   joinToken?: string;
+  initialMedia?: EntryMedia;
+  cameraEffect?: CameraEffect;
   dispatch: AppDispatch;
 }
 
@@ -287,6 +302,12 @@ export class CallEngine {
   private subtitleSource = "en";
   private subtitleTarget = "hi";
   private localAudioTrack: MediaStreamTrack | null = null;
+  private cameraInput: MediaStreamTrack | null = null;
+  private cameraOutput: CameraEffectOutput | undefined;
+  private cameraEffect: CameraEffect = "none";
+  private cameraChanging = false;
+  private readonly startingInputs = new Set<"audio" | "video">();
+  private readonly pendingLocalStreams = new Set<MediaStream>();
   private translatedVoiceOn = false;
   private audioQueue: ArrayBuffer[] = [];
   private audioPlaying = false;
@@ -306,6 +327,7 @@ export class CallEngine {
 
   constructor(opts: StartCallOpts) {
     this.opts = opts;
+    this.cameraEffect = opts.cameraEffect ?? "none";
   }
 
   private get dispatch(): AppDispatch {
@@ -335,6 +357,9 @@ export class CallEngine {
     const { roomId, name, avatarUrl, token } = this.opts;
     const dispatch = this.dispatch;
     dispatch(joinStarted({ roomId }));
+    dispatch(micChanged({ on: false }));
+    dispatch(camChanged({ on: false }));
+    dispatch(cameraEffectChanged(this.cameraEffect));
 
     try {
       const socket: Socket = io(MEDIA_URL, { transports: ["websocket", "polling"] });
@@ -364,6 +389,7 @@ export class CallEngine {
       });
       if (this.cancelled) return;
 
+      socket.on("class-presenter", (change: { socketId: string; enabled: boolean }) => dispatch(presenterChanged(change)));
       // Waiting room: wired before join-room, so a waiting peer hears
       // admission/denial and moderators hear list updates. "admitted"
       // carries the full join ack and resolves the promise join()
@@ -429,6 +455,8 @@ export class CallEngine {
       }
       if (!joinAck.routerRtpCapabilities) throw new Error("no RTP capabilities from server");
       dispatch(ownRoleSet({ role: joinAck.role ?? "student" }));
+      dispatch(classroomFormatChanged(joinAck.format ?? "interactive"));
+      dispatch(presentersLoaded(joinAck.presenterIds ?? []));
       // Moderators get the pending waiting-room peers in the join ack.
       if (joinAck.waitingList) dispatch(waitingListSet({ waiting: joinAck.waitingList }));
       // The room's current polls (open + closed) arrive in the join ack.
@@ -526,62 +554,15 @@ export class CallEngine {
       this.sendTransport = sendTransport;
       this.recvTransport = await wireTransport("recv");
 
-      // Local camera + mic.
-      if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(
-          "Camera/mic unavailable: this page must be served over HTTPS or from localhost " +
-            "(secure context). On a phone over LAN, use https:// and accept the cert warning.",
-        );
+      // Only request inputs explicitly enabled at entry. Each device can
+      // fail independently while the participant still joins the room.
+      const unavailable: string[] = [];
+      for (const kind of entryInputKinds(this.opts.initialMedia)) {
+        if (this.cancelled) return;
+        if (!this.mayPublish(kind)) continue;
+        await this.startLocalInput(kind).catch(() => unavailable.push(kind === "audio" ? "microphone" : "camera"));
       }
-      // Re-use the remembered devices when present. `ideal` (not
-      // `exact`) so a missing device degrades to the browser default
-      // instead of failing the join.
-      const storedMicId = getStoredDeviceId("mic");
-      const storedCamId = getStoredDeviceId("cam");
-      const audioConstraints: boolean | MediaTrackConstraints = storedMicId
-        ? { deviceId: { ideal: storedMicId } }
-        : true;
-      const videoConstraints: MediaTrackConstraints = {
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-      };
-      if (storedCamId) videoConstraints.deviceId = { ideal: storedCamId };
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: audioConstraints,
-        video: videoConstraints,
-      });
-      if (this.cancelled) {
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRegistry.set("local-cam", stream);
-      const [audioTrack] = stream.getAudioTracks();
-      const [videoTrack] = stream.getVideoTracks();
-      this.localAudioTrack = audioTrack ?? null;
-      if (audioTrack) {
-        this.producers.audio = await sendTransport.produce({
-          track: audioTrack,
-          appData: { source: "mic" },
-        });
-      }
-      if (videoTrack) {
-        this.producers.video = await sendTransport.produce({
-          track: videoTrack,
-          appData: { source: "cam" },
-          encodings: [
-            { maxBitrate: 100_000, scalabilityMode: "S1T3" },
-            { maxBitrate: 300_000, scalabilityMode: "S1T3" },
-            { maxBitrate: 900_000, scalabilityMode: "S1T3" },
-          ],
-          codecOptions: { videoGoogleStartBitrate: 1000 },
-        });
-      }
-      // Record the devices actually acquired, so the pickers show the
-      // live choice and the next join re-uses it. The remembered
-      // speaker is restored too, so the peer audio elements can apply
-      // it (joinStarted reset the slice, this puts it back).
-      this.recordDevice("mic", audioTrack?.getSettings().deviceId);
-      this.recordDevice("cam", videoTrack?.getSettings().deviceId);
+      if (this.cancelled) return;
       this.recordDevice("speaker", getStoredDeviceId("speaker") ?? undefined);
 
       // Existing peers + their producers.
@@ -622,7 +603,25 @@ export class CallEngine {
         void this.consumeProducer(info);
       });
       socket.on("producer-closed", ({ producerId }: { producerId: string }) => {
-        this.dropProducer(producerId);
+        if (this.producers.audio?.id === producerId) {
+          this.producers.audio.close();
+          this.producers.audio = undefined;
+          this.localAudioTrack = null;
+          dispatch(micChanged({ on: false }));
+          this.syncSubtitleCapture();
+        } else if (this.producers.video?.id === producerId) {
+          this.producers.video.close();
+          this.producers.video = undefined;
+          this.cameraOutput?.stop();
+          this.cameraOutput = undefined;
+          this.cameraInput?.stop();
+          this.cameraInput = null;
+          dispatch(camChanged({ on: false }));
+        } else if (this.producers.screen?.id === producerId) {
+          this.stopScreenShare();
+        } else {
+          this.dropProducer(producerId);
+        }
       });
       socket.on("consumer-closed", ({ consumerId }: { consumerId: string }) => {
         const entry = this.consumers.get(consumerId);
@@ -751,6 +750,8 @@ export class CallEngine {
       socket.on("poll-closed", (msg: PollIn) => {
         dispatch(pollReceived({ poll: msg.poll }));
       });
+      socket.on("class-question-updated", ({ question }: { question: ClassroomQuestion }) => dispatch(questionUpdated(question)));
+      socket.on("class-question-removed", ({ id }: { id: string }) => dispatch(questionRemoved(id)));
       socket.on("participation-changed", (msg: ParticipationChangedIn) => {
         dispatch(
           participationChanged({
@@ -890,7 +891,11 @@ export class CallEngine {
         );
       });
 
-      if (!this.cancelled) dispatch(joinConnected({ socketId: socket.id ?? "" }));
+      if (this.cancelled) return;
+      dispatch(joinConnected({ socketId: socket.id ?? "" }));
+      if (unavailable.length > 0) {
+        this.setActivityNotice(`Couldn’t start your ${unavailable.join(" or ")}. Check device permissions and try again.`);
+      }
       this.syncSubtitleCapture();
       this.startQualitySampling();
     } catch (err) {
@@ -939,6 +944,10 @@ export class CallEngine {
     this.subtitleSource = "en";
     this.subtitleTarget = "hi";
     this.localAudioTrack = null;
+    this.cameraOutput?.stop();
+    this.cameraOutput = undefined;
+    this.cameraInput?.stop();
+    this.cameraInput = null;
     if (this.currentAudio) {
       this.currentAudio.pause();
       this.currentAudio = null;
@@ -977,6 +986,10 @@ export class CallEngine {
     this.sendTransport = null;
     this.recvTransport = null;
     this.device = null;
+    for (const stream of this.pendingLocalStreams) {
+      stream.getTracks().forEach((track) => track.stop());
+    }
+    this.pendingLocalStreams.clear();
     streamRegistry.clear();
     const socket = this.socket;
     this.socket = null;
@@ -1045,13 +1058,14 @@ export class CallEngine {
    * existing failed UI. Chat, polls, whiteboard and breakout state
    * are not carried across — the fresh join re-fetches them from the
    * join ack — and a pinned peer who never returns leaves a stale
-   * pin that resolveLargeTileId simply falls through. Hand raise and
-   * mic/cam state are likewise fresh from the new join, not restored.
+   * pin that resolveLargeTileId simply falls through. Preserve the mic
+   * and camera state so reconnecting does not turn a muted device on.
    */
   private rejoinAfterReconnect(): void {
-    const view = snapshotViewState(store.getState().call);
-    const token = store.getState().auth.accessToken ?? this.opts.token;
-    const opts: StartCallOpts = { ...this.opts, token };
+    const { call, auth } = store.getState();
+    const view = snapshotViewState(call);
+    const token = auth.accessToken ?? this.opts.token;
+    const opts: StartCallOpts = { ...this.opts, token, cameraEffect: this.cameraEffect, initialMedia: { micOn: call.micOn, camOn: call.camOn } };
     const dispatch = this.dispatch;
     this.leave();
     startCall(opts);
@@ -1160,35 +1174,103 @@ export class CallEngine {
 
   /* ---------------- actions ---------------- */
 
-  async toggleMic(): Promise<void> {
-    const producer = this.producers.audio;
-    if (!producer) return;
-    const socket = this.socket;
-    if (producer.paused) {
-      await producer.resume();
-      this.dispatch(micChanged({ on: true }));
-      if (socket) emitAck(socket, "resume-producer", { producerId: producer.id }).catch(() => {});
-    } else {
-      await producer.pause();
-      this.dispatch(micChanged({ on: false }));
-      if (socket) emitAck(socket, "pause-producer", { producerId: producer.id }).catch(() => {});
-    }
-    this.syncSubtitleCapture();
+  private mayPublish(kind: "audio" | "video"): boolean {
+    const { format, myRole, presenterIds } = store.getState().call;
+    return canPublishClassroomMedia(format, myRole, kind, presenterIds.includes(this.socket?.id ?? ""));
   }
 
-  async toggleCamera(): Promise<void> {
-    const producer = this.producers.video;
-    if (!producer) return;
-    const socket = this.socket;
-    if (producer.paused) {
-      await producer.resume();
-      this.dispatch(camChanged({ on: true }));
-      if (socket) emitAck(socket, "resume-producer", { producerId: producer.id }).catch(() => {});
-    } else {
-      await producer.pause();
-      this.dispatch(camChanged({ on: false }));
-      if (socket) emitAck(socket, "pause-producer", { producerId: producer.id }).catch(() => {});
+  private async startLocalInput(kind: "audio" | "video"): Promise<void> {
+    const transport = this.sendTransport;
+    if (!transport || this.cancelled || this.producers[kind] || this.startingInputs.has(kind)) return;
+    this.startingInputs.add(kind);
+
+    let stream: MediaStream | undefined;
+    let effect: CameraEffectOutput | undefined;
+    try {
+      const isAudio = kind === "audio";
+      const deviceKind = isAudio ? "mic" : "cam";
+      const deviceId = getStoredDeviceId(deviceKind);
+      const preferredDevice = deviceId ? { deviceId: { ideal: deviceId } } : {};
+      const constraints = isAudio
+        ? { audio: deviceId ? preferredDevice : true }
+        : { video: { ...preferredDevice, width: { ideal: 1280 }, height: { ideal: 720 } } };
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+      if (this.cancelled) return;
+      this.pendingLocalStreams.add(stream);
+      const track = stream.getTracks().find((item) => item.kind === kind);
+      if (!track) throw new Error(`No ${kind} track available`);
+
+      if (!isAudio && this.cameraEffect !== "none") effect = await createCameraEffect(track, this.cameraEffect);
+      if (this.cancelled || !this.mayPublish(kind)) return;
+      const outgoing = effect?.track ?? track;
+      const producer = await transport.produce(isAudio
+        ? { track, appData: { source: "mic" } }
+        : {
+          track: outgoing,
+          stopTracks: false,
+          appData: { source: "cam" },
+          encodings: [
+            { maxBitrate: 100_000, scalabilityMode: "S1T3" },
+            { maxBitrate: 300_000, scalabilityMode: "S1T3" },
+            { maxBitrate: 900_000, scalabilityMode: "S1T3" },
+          ],
+          codecOptions: { videoGoogleStartBitrate: 1000 },
+        });
+
+      if (this.cancelled) {
+        producer.close();
+        return;
+      }
+      this.producers[kind] = producer;
+      this.replaceLocalTrack(null, outgoing);
+      if (!isAudio) {
+        this.cameraInput = track;
+        this.cameraOutput = effect;
+        effect = undefined;
+      }
+      this.pendingLocalStreams.delete(stream);
+      stream = undefined; // The registry owns the track after publication.
+      if (isAudio) this.localAudioTrack = track;
+      this.recordDevice(deviceKind, track.getSettings().deviceId);
+      this.dispatch(isAudio ? micChanged({ on: true }) : camChanged({ on: true }));
+    } finally {
+      effect?.stop();
+      if (stream) {
+        this.pendingLocalStreams.delete(stream);
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      this.startingInputs.delete(kind);
     }
+  }
+
+  private async toggleLocalInput(kind: "audio" | "video"): Promise<void> {
+    if (store.getState().call.status !== "connected" || !this.mayPublish(kind)) return;
+    const producer = this.producers[kind];
+    const isAudio = kind === "audio";
+    try {
+      if (!producer) {
+        await this.startLocalInput(kind);
+      } else {
+        const on = producer.paused;
+        if (on) producer.resume();
+        else producer.pause();
+        this.dispatch(isAudio ? micChanged({ on }) : camChanged({ on }));
+        if (this.socket) {
+          void emitAck(this.socket, on ? "resume-producer" : "pause-producer", { producerId: producer.id }).catch(() => {});
+        }
+      }
+      if (isAudio && !this.cancelled) this.syncSubtitleCapture();
+    } catch {
+      if (!this.cancelled) this.setActivityNotice(`Couldn’t start your ${isAudio ? "microphone" : "camera"}. Check your browser permissions.`);
+    }
+  }
+
+  toggleMic(): Promise<void> {
+    return this.toggleLocalInput("audio");
+  }
+
+  toggleCamera(): Promise<void> {
+    return this.toggleLocalInput("video");
   }
 
   /** Remember a device choice in Redux and localStorage. A missing id
@@ -1208,8 +1290,7 @@ export class CallEngine {
     oldTrack: MediaStreamTrack | null | undefined,
     newTrack: MediaStreamTrack,
   ): void {
-    const local = streamRegistry.get("local-cam");
-    if (!local) return;
+    const local = streamRegistry.get("local-cam") ?? new MediaStream();
     if (oldTrack) local.removeTrack(oldTrack);
     local.addTrack(newTrack);
     streamRegistry.set("local-cam", local);
@@ -1222,7 +1303,10 @@ export class CallEngine {
    *  device cannot be captured — the old track keeps running. */
   async switchMicrophone(deviceId: string): Promise<void> {
     const producer = this.producers.audio;
-    if (!producer) return;
+    if (!producer) {
+      this.recordDevice("mic", deviceId);
+      return;
+    }
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { deviceId: { ideal: deviceId } },
     });
@@ -1254,29 +1338,68 @@ export class CallEngine {
    *  the microphone. No renegotiation, no room change. */
   async switchCamera(deviceId: string): Promise<void> {
     const producer = this.producers.video;
-    if (!producer) return;
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
-        deviceId: { ideal: deviceId },
-      },
-    });
-    const [newTrack] = stream.getVideoTracks();
-    if (!newTrack) {
-      stream.getTracks().forEach((t) => t.stop());
+    if (!producer) {
+      this.recordDevice("cam", deviceId);
       return;
     }
-    const oldTrack = streamRegistry.get("local-cam")?.getVideoTracks()[0] ?? null;
+    if (this.cameraChanging) throw new Error("The camera is already being changed.");
+    this.cameraChanging = true;
+    let stream: MediaStream | undefined;
     try {
-      await producer.replaceTrack({ track: newTrack });
-    } catch (err) {
-      newTrack.stop();
-      throw err;
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 1280 }, height: { ideal: 720 }, deviceId: { ideal: deviceId } },
+      });
+      const [source] = stream.getVideoTracks();
+      if (!source || this.cancelled) return;
+      this.pendingLocalStreams.add(stream);
+      await this.replaceCameraOutput(source, this.cameraEffect, producer);
+      this.pendingLocalStreams.delete(stream);
+      stream = undefined;
+      this.recordDevice("cam", source.getSettings().deviceId);
+    } finally {
+      this.cameraChanging = false;
+      if (stream) {
+        this.pendingLocalStreams.delete(stream);
+        stream.getTracks().forEach((track) => track.stop());
+      }
     }
-    this.replaceLocalTrack(oldTrack, newTrack);
-    oldTrack?.stop();
-    this.recordDevice("cam", newTrack.getSettings().deviceId);
+  }
+
+  async setCameraEffect(effect: CameraEffect): Promise<void> {
+    if (!this.mayPublish("video")) return;
+    if (effect !== "none" && !supportsCameraEffects()) throw new Error("Camera effects are unavailable in this browser.");
+    if (this.cameraChanging || this.startingInputs.has("video")) throw new Error("The camera is already being changed.");
+    if (effect === this.cameraEffect) return;
+    this.cameraChanging = true;
+    try {
+      if (this.cameraInput && this.producers.video) {
+        await this.replaceCameraOutput(this.cameraInput, effect, this.producers.video);
+      }
+      this.cameraEffect = effect;
+      this.dispatch(cameraEffectChanged(effect));
+    } finally {
+      this.cameraChanging = false;
+    }
+  }
+
+  private async replaceCameraOutput(source: MediaStreamTrack, effect: CameraEffect, producer: mc.Producer): Promise<void> {
+    const next = effect === "none" ? undefined : await createCameraEffect(source, effect);
+    const outgoing = next?.track ?? source;
+    const previous = this.cameraOutput?.track ?? this.cameraInput;
+    try {
+      if (this.cancelled || this.producers.video !== producer) throw new Error("The camera is no longer connected.");
+      await producer.replaceTrack({ track: outgoing });
+      if (this.cancelled || this.producers.video !== producer) throw new Error("The camera is no longer connected.");
+    } catch (failure) {
+      next?.stop();
+      throw failure;
+    }
+
+    this.replaceLocalTrack(previous, outgoing);
+    this.cameraOutput?.stop();
+    if (source !== this.cameraInput) this.cameraInput?.stop();
+    this.cameraInput = source;
+    this.cameraOutput = next;
   }
 
   /** Choose the audio-output device. There is no producer involved:
@@ -1304,7 +1427,7 @@ export class CallEngine {
 
   private async startScreenShare(): Promise<void> {
     const sendTransport = this.sendTransport;
-    if (!sendTransport || this.producers.screen || this.screenShareStarting) return;
+    if (!sendTransport || !this.mayPublish("video") || this.producers.screen || this.screenShareStarting) return;
     if (!isScreenShareSupported()) {
       this.dispatch(
         screenShareErrorSet({
@@ -1558,6 +1681,23 @@ export class CallEngine {
     this.dispatch(peopleOpenChanged({ open }));
   }
 
+  async setPresenter(socketId: string, enabled: boolean): Promise<void> {
+    if (!this.socket) throw new Error("No active classroom.");
+    await emitAck(this.socket, "set-class-presenter", { socketId, enabled });
+  }
+
+  async questions(action: QuestionAction): Promise<void> {
+    const socket = this.socket;
+    if (!socket) throw new Error("Join a classroom first.");
+    const response = await emitAck<QuestionResponse>(socket, "class-questions", action);
+    if (this.cancelled) return;
+    if (action.action === "list") {
+      this.dispatch(questionsLoaded({ questions: response.questions ?? [], votedIds: response.votedIds ?? [] }));
+    } else if (action.action === "vote") {
+      this.dispatch(questionVoted({ id: action.id, selected: action.selected }));
+    }
+  }
+
   setPollsOpen(open: boolean): void {
     this.dispatch(pollsOpenChanged({ open }));
   }
@@ -1581,8 +1721,14 @@ export class CallEngine {
     breakoutIndex: number | null,
     visit?: boolean,
   ): void {
-    const mainRoomId = store.getState().call.mainRoomId ?? this.opts.roomId;
-    const opts: StartCallOpts = { ...this.opts, roomId: newRoomId, meetingId: undefined };
+    const call = store.getState().call;
+    const mainRoomId = call.mainRoomId ?? this.opts.roomId;
+    const opts: StartCallOpts = {
+      ...this.opts,
+      roomId: newRoomId,
+      meetingId: undefined,
+      cameraEffect: this.cameraEffect, initialMedia: { micOn: call.micOn, camOn: call.camOn },
+    };
     const dispatch = this.dispatch;
     this.leave();
     startCall(opts);
@@ -2390,6 +2536,10 @@ export function getEngine(): CallEngine | null {
 
 /** UI action functions — safe to call when no call is active (no-ops). */
 export const callActions = {
+  setPresenter: (socketId: string, enabled: boolean) => getEngine()?.setPresenter(socketId, enabled) ?? Promise.reject(new Error("No active classroom.")),
+  setCameraEffect: (effect: CameraEffect) => getEngine()?.setCameraEffect(effect) ?? Promise.reject(new Error("No active classroom.")),
+  setQuestionsOpen: (open: boolean) => { store.dispatch(questionPanelChanged(open)); },
+  questions: (action: QuestionAction) => getEngine()?.questions(action) ?? Promise.reject(new Error("No active classroom.")),
   toggleMic: () => {
     void getEngine()?.toggleMic();
   },

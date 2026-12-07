@@ -115,16 +115,16 @@ export default function SecuritySettings() {
     <div className="space-y-6">
       {/* Two-factor auth */}
       <div>
-        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-secondary">
           <KeyRound className="h-4 w-4" /> Two-factor authentication
         </span>
         {backupCodes ? (
           <div className="space-y-3">
-            <p className="text-sm font-semibold text-emerald-300">Two-factor authentication is on.</p>
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm font-semibold text-accent-text">Two-factor authentication is on.</p>
+            <p className="text-sm text-muted">
               Save these backup codes somewhere safe — each works once if you lose your authenticator.
             </p>
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-black/40 p-4 font-mono text-sm text-zinc-200">
+            <div className="grid grid-cols-2 gap-2 rounded-xl bg-soft p-4 font-mono text-sm text-ink">
               {backupCodes.map((c) => (
                 <span key={c}>{c}</span>
               ))}
@@ -132,14 +132,14 @@ export default function SecuritySettings() {
             <button
               type="button"
               onClick={() => setBackupCodes(null)}
-              className="text-sm font-semibold text-white hover:underline"
+              className="text-sm font-semibold text-ink hover:underline"
             >
               I've saved them
             </button>
           </div>
         ) : user.twoFactorEnabled ? (
           <div className="space-y-3">
-            <p className="text-sm text-emerald-300">
+            <p className="text-sm text-accent-text">
               On — your account asks for an authenticator code at log in.
             </p>
             <form onSubmit={submitDisable} className="space-y-3">
@@ -165,7 +165,7 @@ export default function SecuritySettings() {
               <button
                 type="submit"
                 disabled={disabling}
-                className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+                className="rounded-full bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
               >
                 {disabling ? "Turning off…" : "Turn off 2FA"}
               </button>
@@ -173,13 +173,13 @@ export default function SecuritySettings() {
           </div>
         ) : setup ? (
           <div className="space-y-3">
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-muted">
               Scan this QR code in your authenticator app (Google Authenticator, Authy, 1Password…),
               then enter the 6-digit code it shows.
             </p>
-            <img src={setup.qrDataUrl} alt="Two-factor setup QR code" className="h-40 w-40 rounded-xl bg-white p-2" />
-            <p className="text-xs text-zinc-500">
-              Can't scan? Enter this secret manually: <span className="font-mono text-zinc-300">{setup.secret}</span>
+            <img src={setup.qrDataUrl} alt="Two-factor setup QR code" className="h-40 w-40 rounded-xl bg-accent p-2" />
+            <p className="text-xs text-muted">
+              Can't scan? Enter this secret manually: <span className="font-mono text-secondary">{setup.secret}</span>
             </p>
             <form onSubmit={submitVerify} className="space-y-3">
               <FormError message={verifyError ? apiErrorMessage(verifyError) : null} />
@@ -196,7 +196,7 @@ export default function SecuritySettings() {
               <button
                 type="submit"
                 disabled={verifying}
-                className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition hover:bg-accent-hover disabled:opacity-50"
               >
                 {verifying ? "Verifying…" : "Verify and enable 2FA"}
               </button>
@@ -205,14 +205,14 @@ export default function SecuritySettings() {
         ) : (
           <div className="space-y-3">
             <FormError message={setupError ? apiErrorMessage(setupError) : null} />
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-muted">
               Add a second step to log in — a code from an authenticator app on your phone.
             </p>
             <button
               type="button"
               onClick={() => void startSetup()}
               disabled={settingUp}
-              className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+              className="rounded-full bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
             >
               {settingUp ? "Preparing…" : "Set up 2FA"}
             </button>
@@ -221,20 +221,20 @@ export default function SecuritySettings() {
       </div>
 
       {/* Phone verification */}
-      <div className="border-t border-white/10 pt-5">
-        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+      <div className="border-t border-line pt-5">
+        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-secondary">
           <Smartphone className="h-4 w-4" /> Phone verification
         </span>
         {user.phoneVerified ? (
-          <p className="text-sm text-emerald-300">Verified — {user.phone}</p>
+          <p className="text-sm text-accent-text">Verified — {user.phone}</p>
         ) : !user.phone ? (
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-muted">
             Add a phone number in your profile first, then you can verify it here.
           </p>
         ) : codeSent ? (
           <form onSubmit={submitVerifyPhone} className="space-y-3">
             <FormError message={verifyPhoneError ? apiErrorMessage(verifyPhoneError) : null} />
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-muted">
               A 6-digit code was sent to {user.phone}.
             </p>
             <Field
@@ -251,7 +251,7 @@ export default function SecuritySettings() {
               <button
                 type="submit"
                 disabled={verifyingPhone}
-                className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition hover:bg-accent-hover disabled:opacity-50"
               >
                 {verifyingPhone ? "Verifying…" : "Verify phone"}
               </button>
@@ -259,7 +259,7 @@ export default function SecuritySettings() {
                 type="button"
                 onClick={() => void submitSendCode()}
                 disabled={sendingCode}
-                className="text-sm font-semibold text-zinc-300 hover:text-white disabled:opacity-50"
+                className="text-sm font-semibold text-secondary hover:text-ink disabled:opacity-50"
               >
                 Resend code
               </button>
@@ -268,14 +268,14 @@ export default function SecuritySettings() {
         ) : (
           <div className="space-y-3">
             <FormError message={sendCodeError ? apiErrorMessage(sendCodeError) : null} />
-            <p className="text-sm text-zinc-400">
+            <p className="text-sm text-muted">
               {user.phone} is not verified yet.
             </p>
             <button
               type="button"
               onClick={() => void submitSendCode()}
               disabled={sendingCode}
-              className="rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+              className="rounded-full bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
             >
               {sendingCode ? "Sending…" : "Send verification code"}
             </button>
@@ -284,23 +284,23 @@ export default function SecuritySettings() {
       </div>
 
       {/* Sessions */}
-      <div className="border-t border-white/10 pt-5">
-        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+      <div className="border-t border-line pt-5">
+        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-secondary">
           <MonitorSmartphone className="h-4 w-4" /> Sessions & devices
         </span>
         <div className="space-y-2">
           {(sessionsData?.sessions ?? []).map((s) => (
-            <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-black/30 px-4 py-3">
+            <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl bg-soft px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-white">
+                <p className="truncate text-sm font-semibold text-ink">
                   {s.deviceName ?? "Unknown device"}
                   {s.current && (
-                    <span className="ml-2 rounded-full bg-emerald-600/20 px-2 py-0.5 text-xs text-emerald-300">
+                    <span className="ml-2 rounded-full bg-emerald-600/20 px-2 py-0.5 text-xs text-accent-text">
                       This device
                     </span>
                   )}
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   {s.ipAddress ? `${s.ipAddress} · ` : ""}last used {timeAgo(s.lastUsedAt)}
                 </p>
               </div>
@@ -308,7 +308,7 @@ export default function SecuritySettings() {
                 <button
                   type="button"
                   onClick={() => void revokeSession(s.id)}
-                  className="shrink-0 text-xs font-semibold text-red-400 hover:underline"
+                  className="shrink-0 text-xs font-semibold text-danger hover:underline"
                 >
                   Revoke
                 </button>
@@ -316,7 +316,7 @@ export default function SecuritySettings() {
             </div>
           ))}
           {(sessionsData?.sessions ?? []).length === 0 && (
-            <p className="text-sm text-zinc-500">No other sessions.</p>
+            <p className="text-sm text-muted">No other sessions.</p>
           )}
         </div>
         {(sessionsData?.sessions ?? []).some((s) => !s.current) && (
@@ -324,7 +324,7 @@ export default function SecuritySettings() {
             type="button"
             onClick={() => void revokeOthers()}
             disabled={revokingOthers}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
           >
             <LogOut className="h-4 w-4" /> Log out everywhere else
           </button>
@@ -332,8 +332,8 @@ export default function SecuritySettings() {
       </div>
 
       {/* Connected accounts (kept here so the Security section stays complete) */}
-      <div className="border-t border-white/10 pt-5">
-        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
+      <div className="border-t border-line pt-5">
+        <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-secondary">
           <ShieldCheck className="h-4 w-4" /> Connected accounts
         </span>
         <div className="flex flex-wrap gap-2">
@@ -343,7 +343,7 @@ export default function SecuritySettings() {
               <span
                 key={p}
                 className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${
-                  linked ? "bg-emerald-600/20 text-emerald-300" : "bg-white/5 text-zinc-500"
+                  linked ? "bg-emerald-600/20 text-accent-text" : "bg-soft text-muted"
                 }`}
               >
                 {p} · {linked ? "linked" : "not linked"}

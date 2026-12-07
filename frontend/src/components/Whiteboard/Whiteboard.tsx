@@ -671,7 +671,7 @@ const Whiteboard = ({
                 );
               } catch {
                 throw new Error(
-                  "could not render the PDF background on " + boardPage.name + " for export",
+ "could not render the PDF background on " + boardPage.name + " for export",
                 );
               }
               pdfPages.set(key, pageCanvas);
@@ -720,17 +720,17 @@ const Whiteboard = ({
     tool === "text";
   const toolButtonClass = (active: boolean): string => {
     return (
-      "rounded-full p-2 text-white cursor-pointer hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40 " +
-      (active ? "bg-sky-600" : "bg-white/10")
+ "rounded-full p-2 text-ink cursor-pointer hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 " +
+      (active ? "bg-sky-600" : "bg-soft")
     );
   };
   const smallButtonClass =
-    "flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40";
+    "flex items-center gap-1 rounded-full bg-soft px-3 py-1.5 text-xs font-semibold text-ink cursor-pointer hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40";
 
   return (
-    <div className="absolute inset-0 z-20 flex flex-col gap-2 bg-zinc-950/95 p-4">
+    <div className="absolute inset-0 z-20 flex flex-col gap-2 overflow-hidden rounded-panel bg-surface p-2 sm:p-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm font-bold text-white">Whiteboard</span>
+        <span className="text-sm font-bold text-ink">Whiteboard</span>
         <div className="flex items-center gap-1" role="group" aria-label="Tool">
           {TOOLS.map(({ id, label, Icon }) => (
             <button
@@ -774,8 +774,8 @@ const Whiteboard = ({
                 title={choice.label}
                 onClick={() => setWidth(choice.width)}
                 className={
-                  "rounded-full px-3 py-1.5 text-xs font-semibold text-white cursor-pointer hover:bg-white/20 " +
-                  (width === choice.width ? "bg-sky-600" : "bg-white/10")
+ "rounded-full px-3 py-1.5 text-xs font-semibold text-ink cursor-pointer hover:bg-hover " +
+                  (width === choice.width ? "bg-sky-600" : "bg-soft")
                 }
               >
                 {choice.label}
@@ -792,7 +792,7 @@ const Whiteboard = ({
                 title={"Text size " + size}
                 onClick={() => setTextSize(size)}
                 className={
-                  "rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer hover:bg-white/20 " +
+ "rounded-full bg-soft px-3 py-1.5 text-xs font-semibold text-ink cursor-pointer hover:bg-hover " +
                   (textSize === size ? "bg-sky-600" : "")
                 }
               >
@@ -844,7 +844,7 @@ const Whiteboard = ({
             type="button"
             title="Clear the current page for everyone"
             onClick={onClear}
-            className="flex items-center gap-1 rounded-full bg-white/10 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer hover:bg-red-600"
+            className="flex items-center gap-1 rounded-full bg-soft px-3 py-1.5 text-xs font-semibold text-ink cursor-pointer hover:bg-red-600"
           >
             <Trash2 size={14} /> Clear
           </button>
@@ -853,7 +853,7 @@ const Whiteboard = ({
           type="button"
           title="Close whiteboard"
           onClick={onClose}
-          className="ml-auto rounded-full bg-white/10 p-2 text-white cursor-pointer hover:bg-white/20"
+          className="ml-auto rounded-full bg-soft p-2 text-ink cursor-pointer hover:bg-hover"
         >
           <X size={16} />
         </button>
@@ -869,7 +869,7 @@ const Whiteboard = ({
           className={smallButtonClass}
         >
           Pages
-          <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+          <span className="rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-ink">
             {pages.length}
           </span>
         </button>
@@ -900,7 +900,7 @@ const Whiteboard = ({
           </button>
         )}
         <div
-          className="flex items-center gap-1 rounded-full border border-white/25 bg-white/5 px-1.5 py-1"
+          className="flex items-center gap-1 rounded-full border border-white/25 bg-soft px-1.5 py-1"
           role="group"
           aria-label="Import"
         >
@@ -926,7 +926,7 @@ const Whiteboard = ({
           )}
         </div>
         <div
-          className="flex items-center gap-1 rounded-full border border-white/25 bg-white/5 px-1.5 py-1"
+          className="flex items-center gap-1 rounded-full border border-white/25 bg-soft px-1.5 py-1"
           role="group"
           aria-label="Export"
         >
@@ -975,12 +975,12 @@ const Whiteboard = ({
       </div>
 
       {!canDraw && (
-        <p className="text-xs font-semibold text-amber-300">
+        <p className="text-xs font-semibold text-warning">
           Drawing is paused by the teacher — you can look, but not draw.
         </p>
       )}
       {error && (
-        <p className="text-xs font-semibold text-red-300" role="alert">
+        <p className="text-xs font-semibold text-danger" role="alert">
           {error}
         </p>
       )}
@@ -990,10 +990,10 @@ const Whiteboard = ({
           <aside
             id="whiteboard-page-list"
             aria-label="Whiteboard pages"
-            className="flex w-48 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-white/5 p-2"
+            className="flex w-48 shrink-0 flex-col gap-1 overflow-y-auto rounded-xl bg-soft p-2"
           >
             <div className="flex items-center justify-between px-1 py-1">
-              <span className="text-xs font-bold text-white">
+              <span className="text-xs font-bold text-ink">
                 Pages ({pageRows.length})
               </span>
               <button
@@ -1001,13 +1001,13 @@ const Whiteboard = ({
                 title="Hide the page list"
                 aria-label="Hide the page list"
                 onClick={() => setPagesOpen(false)}
-                className="rounded-full p-1 text-white cursor-pointer hover:bg-white/20"
+                className="rounded-full p-1 text-ink cursor-pointer hover:bg-hover"
               >
                 <X size={14} />
               </button>
             </div>
             {pageRows.length === 0 && (
-              <p className="px-1 py-1 text-xs text-zinc-400">No pages yet.</p>
+              <p className="px-1 py-1 text-xs text-muted">No pages yet.</p>
             )}
             {pageRows.map((row) => (
               <div key={row.id} className="flex items-center gap-1">
@@ -1020,10 +1020,10 @@ const Whiteboard = ({
                     onSwitchPage(row.id).catch(reportError);
                   }}
                   className={
-                    "min-w-0 flex-1 truncate rounded-full px-3 py-1.5 text-left text-xs font-semibold cursor-pointer disabled:cursor-not-allowed " +
+ "min-w-0 flex-1 truncate rounded-full px-3 py-1.5 text-left text-xs font-semibold cursor-pointer disabled:cursor-not-allowed " +
                     (row.isCurrent
-                      ? "bg-sky-600 text-white"
-                      : "bg-white/10 text-white hover:bg-white/20 disabled:opacity-40")
+                      ? "bg-sky-600 text-ink"
+                      : "bg-soft text-ink hover:bg-hover disabled:opacity-40")
                   }
                 >
                   {row.name}
@@ -1034,7 +1034,7 @@ const Whiteboard = ({
                     title={"Delete " + row.name + " for everyone"}
                     aria-label={"Delete " + row.name}
                     onClick={() => setDeleteTarget({ id: row.id, name: row.name })}
-                    className="shrink-0 rounded-full p-1.5 text-white cursor-pointer hover:bg-red-600"
+                    className="shrink-0 rounded-full p-1.5 text-ink cursor-pointer hover:bg-red-600"
                   >
                     <Trash2 size={14} />
                   </button>
@@ -1066,7 +1066,7 @@ const Whiteboard = ({
           onPointerCancel={finishDrag}
           onPointerLeave={finishDrag}
           className={
-            "absolute inset-0 h-full w-full touch-none rounded-xl bg-white " +
+              "absolute inset-0 h-full w-full touch-none rounded-xl bg-white " +
             (tool === "text" || tool === "sticky" ? "cursor-text" : "cursor-crosshair")
           }
         />
@@ -1108,15 +1108,15 @@ const Whiteboard = ({
                 }
                 commitTextDraft();
               }}
-              className="w-full resize-none rounded border border-zinc-300 bg-white/90 p-2 text-sm text-zinc-900 outline-none"
+              className="w-full resize-none rounded border border-zinc-300 bg-white/90 p-2 text-sm text-zinc-900"
               style={{ fontSize: textDraft.kind === "text" ? textSize : 14 }}
             />
-            <p className="mt-1 text-[11px] text-zinc-500">Enter to place, Esc to cancel.</p>
+            <p className="mt-1 text-[11px] text-muted">Enter to place, Esc to cancel.</p>
           </div>
         )}
         </div>
       </div>
-      <p className="text-xs text-zinc-400">
+      <p className="text-xs text-muted">
         Pen, marker, shapes, lines, arrows, text and sticky notes — everyone in the room sees the
         board live. Only a host, co-host or teacher can clear the current page, add pages, switch
         pages, delete a page or import a PDF. Open Pages in the toolbar to see the page list.
@@ -1131,13 +1131,13 @@ const Whiteboard = ({
           onClick={() => setDeleteTarget(null)}
         >
           <div
-            className="w-full max-w-sm rounded-xl bg-zinc-900 p-4 shadow-xl"
+            className="w-full max-w-sm rounded-xl bg-surface p-4 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-sm font-bold text-white">
+            <p className="text-sm font-bold text-ink">
               {"Delete " + deleteTarget.name + " for everyone?"}
             </p>
-            <p className="mt-1 text-xs text-zinc-400">
+            <p className="mt-1 text-xs text-muted">
               This removes the page and everything on it for everyone in the room. This cannot be
               undone.
             </p>
@@ -1148,7 +1148,7 @@ const Whiteboard = ({
               <button
                 type="button"
                 onClick={confirmDeletePage}
-                className="flex items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white cursor-pointer hover:bg-red-700"
+                className="flex items-center gap-1 rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-ink cursor-pointer hover:bg-red-700"
               >
                 Delete
               </button>

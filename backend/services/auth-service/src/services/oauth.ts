@@ -69,7 +69,9 @@ export interface GoogleProfile {
 }
 
 export async function exchangeGoogleCode(code: string): Promise<GoogleProfile> {
+  const signal = AbortSignal.timeout(15_000);
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    signal,
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -87,6 +89,7 @@ export async function exchangeGoogleCode(code: string): Promise<GoogleProfile> {
   if (!access_token) throw new Error("google token exchange: no access_token");
 
   const meRes = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+    signal,
     headers: { authorization: `Bearer ${access_token}` },
   });
   if (!meRes.ok) {
@@ -109,7 +112,9 @@ export interface GithubProfile {
 export async function exchangeGithubCode(
   code: string,
 ): Promise<{ profile: GithubProfile; email: string }> {
+  const signal = AbortSignal.timeout(15_000);
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
+    signal,
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
@@ -136,7 +141,7 @@ export async function exchangeGithubCode(
     "user-agent": "last-auth-service",
     accept: "application/vnd.github+json",
   };
-  const meRes = await fetch("https://api.github.com/user", { headers });
+  const meRes = await fetch("https://api.github.com/user", { headers, signal });
   if (!meRes.ok) {
     throw new Error(`github user fetch failed: HTTP ${meRes.status}`);
   }
@@ -144,7 +149,7 @@ export async function exchangeGithubCode(
 
   let email = profile.email ?? null;
   if (!email) {
-    const emRes = await fetch("https://api.github.com/user/emails", { headers });
+    const emRes = await fetch("https://api.github.com/user/emails", { headers, signal });
     if (!emRes.ok) {
       throw new Error(`github emails fetch failed: HTTP ${emRes.status}`);
     }

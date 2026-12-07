@@ -201,7 +201,8 @@ const upload = multer({
   limits: { fileSize: 200_000 },
   fileFilter: (_req, file, cb) => {
     const ok = file.originalname.toLowerCase().endsWith(".csv") || file.mimetype === "text/csv";
-    cb(ok ? null : new Error("only .csv files are accepted"), ok);
+    if (ok) cb(null, true);
+    else cb(new Error("only .csv files are accepted"));
   },
 });
 

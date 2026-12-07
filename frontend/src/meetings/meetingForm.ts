@@ -1,3 +1,4 @@
+import type { ClassroomFormat } from "../call/classroomFormats.ts";
 import type { CreateMeetingInput, RecurrenceRule, UpdateMeetingInput } from "../store/meetingsApi.ts";
 import { fromInputValue } from "./dates.ts";
 
@@ -10,6 +11,7 @@ import { fromInputValue } from "./dates.ts";
 export interface MeetingFormInput {
   code: string | null;
   title: string;
+  format?: ClassroomFormat;
   description: string;
   start: string;
   end: string;
@@ -50,6 +52,7 @@ export function buildCreateMeetingInput(form: MeetingFormInput): CreateMeetingIn
   const recurrence = buildRecurrence(form);
   return {
     title: form.title.trim(),
+    ...(form.format ? { format: form.format } : {}),
     description: form.description.trim() === "" ? undefined : form.description.trim(),
     type: "scheduled",
     startAt: startAt.toISOString(),
@@ -68,6 +71,7 @@ export function buildUpdateMeetingInput(form: MeetingFormInput): UpdateMeetingIn
   const endAt = form.end ? fromInputValue(form.end) : null;
   const body: UpdateMeetingInput = {
     title: form.title.trim(),
+    ...(form.format ? { format: form.format } : {}),
     description: form.description.trim() === "" ? null : form.description.trim(),
     startAt: startAt.toISOString(),
     endAt: endAt ? endAt.toISOString() : null,

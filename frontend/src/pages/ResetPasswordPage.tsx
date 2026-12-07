@@ -34,19 +34,19 @@ export default function ResetPasswordPage() {
   return (
     <AuthShell title="Choose a new password" subtitle="Make it at least 8 characters.">
       {!token ? (
-        <p className="text-sm text-zinc-300">
+        <p className="text-sm text-secondary">
           This reset link is missing its token. Request a fresh one from the{" "}
-          <Link to="/forgot-password" className="font-semibold text-white hover:underline">
+          <Link to="/forgot-password" className="font-semibold text-ink hover:underline">
             forgot-password page
           </Link>.
         </p>
       ) : isSuccess ? (
         <div className="flex flex-col items-center gap-4 py-4 text-center">
-          <CheckCircle2 className="h-12 w-12 text-emerald-400" />
-          <p className="font-semibold text-white">Password updated</p>
+          <CheckCircle2 className="h-12 w-12 text-accent-text" />
+          <p className="font-semibold text-ink">Password updated</p>
           <Link
             to="/login"
-            className="rounded-full bg-white px-6 py-2.5 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200"
+            className="rounded-full bg-accent px-6 py-2.5 text-sm font-bold text-on-accent transition hover:bg-accent-hover"
           >
             Log in with your new password
           </Link>

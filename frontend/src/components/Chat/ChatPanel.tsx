@@ -222,14 +222,14 @@ export default function ChatPanel({
 
   return (
     <>
-      <aside className="flex h-full w-80 max-w-[85vw] shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/70 shadow-2xl backdrop-blur-xl">
-        <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-          <h2 className="font-display text-lg font-bold text-white">Chat</h2>
+      <aside className="flex h-full w-80 max-w-[85vw] shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-2xl backdrop-blur-xl">
+        <header className="flex items-center justify-between border-b border-line px-4 py-3">
+          <h2 className="font-display text-lg font-bold text-ink">Chat</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close chat"
-            className="rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+            className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -243,17 +243,17 @@ export default function ChatPanel({
           >
             {messages.length === 0 && (
               <div className="flex flex-col items-center gap-2 py-8 text-center">
-                <MessageCircle className="h-8 w-8 text-zinc-600" />
-                <p className="text-sm text-zinc-500">No messages yet — say hello to the room.</p>
+                <MessageCircle className="h-8 w-8 text-muted" />
+                <p className="text-sm text-muted">No messages yet — say hello to the room.</p>
               </div>
             )}
             {groups.map((group, gi) => (
               <div key={group.messages[0].id + "-" + gi} className="space-y-3">
                 {(gi === 0 || group.dateKey !== groups[gi - 1].dateKey) && (
                   <div className="flex items-center gap-2 pt-1">
-                    <span className="h-px flex-1 bg-white/10" />
-                    <span className="text-[11px] font-semibold text-zinc-500">{group.dateLabel}</span>
-                    <span className="h-px flex-1 bg-white/10" />
+                    <span className="h-px flex-1 bg-soft" />
+                    <span className="text-[11px] font-semibold text-muted">{group.dateLabel}</span>
+                    <span className="h-px flex-1 bg-soft" />
                   </div>
                 )}
                 {group.messages.map((m, mi) => {
@@ -266,7 +266,7 @@ export default function ChatPanel({
                       onClick={() => handleDelete(m)}
                       aria-label="Delete message"
                       title="Delete message"
-                      className="mt-1 shrink-0 rounded-full p-1.5 text-zinc-500 opacity-0 transition hover:bg-white/10 hover:text-red-400 focus:opacity-100 group-hover:opacity-100"
+                      className="mt-1 shrink-0 rounded-full p-1.5 text-muted opacity-0 transition hover:bg-soft hover:text-danger focus:opacity-100 group-hover:opacity-100"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -279,19 +279,19 @@ export default function ChatPanel({
                       {firstInGroup && (
                         <div className="mb-0.5 flex items-baseline gap-2">
                           {!mine && (
-                            <span className="text-xs font-semibold text-zinc-400">{m.name}</span>
+                            <span className="text-xs font-semibold text-muted">{m.name}</span>
                           )}
-                          <span className="text-[10px] text-zinc-500">{timeFmt(m.at)}</span>
+                          <span className="text-[10px] text-muted">{timeFmt(m.at)}</span>
                         </div>
                       )}
                       <div className="flex max-w-full items-start gap-1">
                         {mine && deleteButton}
                         <div
                           className={cn(
-                            "max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
+ "max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-relaxed",
                             mine
-                              ? "rounded-br-md bg-emerald-600 text-white"
-                              : "rounded-bl-md bg-zinc-800 text-zinc-100",
+                              ? "rounded-br-md bg-accent text-ink"
+                              : "rounded-bl-md bg-soft text-ink",
                           )}
                         >
                           {m.text ? (
@@ -318,7 +318,7 @@ export default function ChatPanel({
             <button
               type="button"
               onClick={jumpToBottom}
-              className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg transition hover:bg-emerald-500"
+              className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-bold text-ink shadow-lg transition hover:bg-accent-hover"
             >
               <ArrowDown className="h-3.5 w-3.5" />
               {newCount === 1 ? "1 new message" : newCount + " new messages"}
@@ -326,34 +326,37 @@ export default function ChatPanel({
           )}
         </div>
 
-        <div className="border-t border-white/10 p-3">
+        <div className="relative border-t border-line p-3">
+          {pickerOpen && (
+            <EmojiPicker onPick={pickEmoji} onClose={() => setPickerOpen(false)} />
+          )}
           {uploading ? (
-            <p className="mb-2 flex items-center gap-2 text-xs text-zinc-400">
+            <p className="mb-2 flex items-center gap-2 text-xs text-muted">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
               Uploading {uploading}...
             </p>
           ) : null}
           {uploadError ? (
-            <p className="mb-2 flex items-center justify-between gap-2 text-xs text-red-400">
+            <p className="mb-2 flex items-center justify-between gap-2 text-xs text-danger">
               <span>{uploadError}</span>
               <button
                 type="button"
                 onClick={() => setUploadError(null)}
                 aria-label="Dismiss upload error"
-                className="shrink-0 rounded-full p-0.5 text-red-300 hover:bg-red-500/20"
+                className="shrink-0 rounded-full p-0.5 text-danger hover:bg-red-500/20"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </p>
           ) : null}
           {sendError ? (
-            <p className="mb-2 flex items-center justify-between gap-2 text-xs text-red-400">
+            <p className="mb-2 flex items-center justify-between gap-2 text-xs text-danger">
               <span>{sendError}</span>
               <button
                 type="button"
                 onClick={() => setSendError(null)}
                 aria-label="Dismiss send error"
-                className="shrink-0 rounded-full p-0.5 text-red-300 hover:bg-red-500/20"
+                className="shrink-0 rounded-full p-0.5 text-danger hover:bg-red-500/20"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -376,14 +379,11 @@ export default function ChatPanel({
               disabled={uploading !== null}
               aria-label="Share a file"
               title="Share a file (max 10 MB)"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-800 text-zinc-300 transition hover:bg-zinc-700 hover:text-white disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-soft text-secondary transition hover:bg-hover hover:text-ink disabled:opacity-40"
             >
               <Paperclip className="h-4 w-4" />
             </button>
-            <div className="relative min-w-0 flex-1">
-              {pickerOpen && (
-                <EmojiPicker onPick={pickEmoji} onClose={() => setPickerOpen(false)} />
-              )}
+            <div className="min-w-0 flex-1">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -397,7 +397,7 @@ export default function ChatPanel({
                 }}
                 placeholder="Message the room..."
                 maxLength={ROOM_MESSAGE_MAX_CHARS}
-                className="block w-full resize-none overflow-y-auto rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                className="block w-full resize-none overflow-y-auto rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
               />
             </div>
             <button
@@ -406,7 +406,7 @@ export default function ChatPanel({
               aria-label="Add emoji"
               aria-expanded={pickerOpen}
               title="Add emoji"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-800 text-zinc-300 transition hover:bg-zinc-700 hover:text-white"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-soft text-secondary transition hover:bg-hover hover:text-ink"
             >
               <Smile className="h-4 w-4" />
             </button>
@@ -415,13 +415,13 @@ export default function ChatPanel({
               onClick={() => void send()}
               disabled={!draft.trim()}
               aria-label="Send message"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white transition hover:bg-emerald-500 disabled:opacity-40"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent text-ink transition hover:bg-accent-hover disabled:opacity-40"
             >
               <Send className="h-4 w-4" />
             </button>
           </div>
           {draft.length > 800 && (
-            <p className="mt-1 text-right text-[10px] text-zinc-500">
+            <p className="mt-1 text-right text-[10px] text-muted">
               {draft.length}/{ROOM_MESSAGE_MAX_CHARS}
             </p>
           )}
@@ -438,7 +438,7 @@ export default function ChatPanel({
             type="button"
             onClick={() => setLightbox(null)}
             aria-label="Close image"
-            className="self-end rounded-full p-2 text-white transition hover:bg-white/10"
+            className="self-end rounded-full p-2 text-ink transition hover:bg-soft"
           >
             <X className="h-5 w-5" />
           </button>
@@ -447,7 +447,7 @@ export default function ChatPanel({
             alt={lightbox.name}
             className="max-h-[80vh] max-w-full rounded-xl object-contain"
           />
-          <p className="max-w-full truncate text-sm text-zinc-300">
+          <p className="max-w-full truncate text-sm text-secondary">
             {lightbox.name} · {formatFileSize(lightbox.size)}
           </p>
         </div>

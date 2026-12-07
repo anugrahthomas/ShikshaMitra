@@ -6,11 +6,11 @@ import { useEffect, useRef } from "react";
  * must not grow or change for chat. This is a plain composer picker.
  */
 export const CHAT_EMOJIS: readonly string[] = [
-  "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😍",
-  "😘", "😜", "🤪", "😎", "🥳", "😢", "😭", "😡", "🤔", "🙄",
-  "😴", "🤯", "🥰", "😇", "🤗", "🙌", "👍", "👎", "👏", "🙏",
-  "💪", "🔥", "❤️", "💔", "✨", "🎉", "🎂", "🎁", "⚽", "🏀",
-  "🚀", "🌈", "☀️", "🌙", "⭐", "💡", "📚", "☕",
+ "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😍",
+ "😘", "😜", "🤪", "😎", "🥳", "😢", "😭", "😡", "🤔", "🙄",
+ "😴", "🤯", "🥰", "😇", "🤗", "🙌", "👍", "👎", "👏", "🙏",
+ "💪", "🔥", "❤️", "💔", "✨", "🎉", "🎂", "🎁", "⚽", "🏀",
+ "🚀", "🌈", "☀️", "🌙", "⭐", "💡", "📚", "☕",
 ];
 
 /**
@@ -29,12 +29,6 @@ export function insertEmojiAtCursor(
   return text.slice(0, start) + emoji + text.slice(end);
 }
 
-/**
- * Dependency-free emoji popover. The parent renders it inside a
- * relative container above the composer; it closes on pick, on
- * Escape, or on a click outside the popover — the same dismissal
- * pattern as the device-picker popover in Controls.tsx.
- */
 export default function EmojiPicker({
   onPick,
   onClose,
@@ -66,7 +60,7 @@ export default function EmojiPicker({
       ref={popRef}
       role="dialog"
       aria-label="Choose an emoji"
-      className="absolute bottom-full left-0 z-20 mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-white/10 bg-zinc-900 p-2 shadow-2xl shadow-black/50"
+      className="absolute bottom-full left-3 z-20 mb-2 w-64 max-w-[calc(100%-1.5rem)] rounded-2xl border border-line bg-surface p-2 shadow-2xl shadow-black/50"
     >
       <div className="grid grid-cols-8 gap-0.5">
         {CHAT_EMOJIS.map((emoji) => (
@@ -75,7 +69,7 @@ export default function EmojiPicker({
             type="button"
             aria-label={"Insert " + emoji}
             onClick={() => onPick(emoji)}
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-lg transition hover:bg-white/10"
+            className="flex h-8 w-full items-center justify-center rounded-lg text-lg transition hover:bg-soft"
           >
             {emoji}
           </button>

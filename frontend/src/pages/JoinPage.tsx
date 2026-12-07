@@ -1,216 +1,140 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { useDispatch, useSelector } from "react-redux";
-import { Dices, LogOut, PhoneCall, Video, Zap } from "lucide-react";
-import { motion } from "motion/react";
-import { API_URL, useLogoutMutation } from "../store/authApi.ts";
-import { apiErrorMessage, useCreateMeetingMutation } from "../store/meetingsApi.ts";
-import type { AppDispatch, RootState } from "../store/index.ts";
-import { loggedOut } from "../store/authSlice.ts";
-
-function randomRoom(): string {
-  return Math.random().toString(36).slice(2, 8).toUpperCase();
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
+import { useSelector } from "react-redux";
+import { ArrowRight, CalendarDays, Clock, Plus, Video } from "lucide-react";
+import { apiErrorMessage, useCreateMeetingMutation, useGetMeetingsQuery } from "../store/meetingsApi.ts";
+import { flattenOccurrences, formatStart, isUpcomingClass } from "../meetings/dates.ts";
+import type { RootState } from "../store/index.ts";
+import type { User } from "../store/authApi.ts";
+import PublicHome from "./PublicHome.tsx";
 
 export default function JoinPage() {
+  const user = useSelector((state: RootState) => state.auth.user);
+  return user ? <ClassroomHome user={user} /> : <PublicHome />;
+}
+
+function ClassroomHome({ user }: { user: User }) {
   const navigate = useNavigate();
-  const dispatch = useDispatch<AppDispatch>();
-  const user = useSelector((s: RootState) => s.auth.user);
-  const [name, setName] = useState("");
-  const [roomId, setRoomId] = useState(randomRoom());
-  const [logout] = useLogoutMutation();
-  const [createMeeting, { isLoading: creatingInstant }] = useCreateMeetingMutation();
+  const isTeacher = user.role === "teacher";
+  const [now, setNow] = useState(() => Date.now());
   const [instantError, setInstantError] = useState<string | null>(null);
+  const [createMeeting, { isLoading: starting }] = useCreateMeetingMutation();
+  const [range] = useState(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    return {
+      from: today.toISOString(),
+      to: new Date(today.getTime() + 30 * 86_400_000).toISOString(),
+    };
+  });
+  const { data, isLoading, isError } = useGetMeetingsQuery(range);
+  const upcoming = useMemo(
+    () => flattenOccurrences(data?.meetings ?? []).filter((row) => isUpcomingClass(row, now)),
+    [data, now],
+  );
+  const [nextClass, ...laterClasses] = upcoming;
 
-  const join = () => {
-    const cleanName = name.trim() || user?.name || "Guest";
-    const cleanRoom = roomId.trim().toUpperCase() || randomRoom();
-    navigate(`/room/${encodeURIComponent(cleanRoom)}`, { state: { name: cleanName } });
-  };
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  // Teachers: create a proper instant meeting (shareable link, host is you)
-  // instead of an ad-hoc room code.
-  const startInstantMeeting = async () => {
-    if (!user) return;
+  const startInstant = async () => {
     setInstantError(null);
     try {
-      const result = await createMeeting({
-        type: "instant",
-        title: `${user.name}'s meeting`,
-      }).unwrap();
-      navigate(`/m/${result.meeting.code}`);
-    } catch (err) {
-      setInstantError(apiErrorMessage(err));
+      const { meeting } = await createMeeting({ type: "instant", title: `${user.name}'s class` }).unwrap();
+      navigate(`/m/${meeting.code}`);
+    } catch (error) {
+      setInstantError(apiErrorMessage(error));
     }
-  };
-
-  const handleLogout = async () => {
-    try {
-      await logout().unwrap();
-    } catch {
-      /* still clear local state below */
-    }
-    dispatch(loggedOut());
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center bg-zinc-950 px-4">
-      <header className="absolute inset-x-0 top-0 flex items-center justify-between p-4 sm:p-6">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-600 shadow-lg shadow-emerald-600/30">
-            <Video className="h-5 w-5 text-white" />
-          </span>
-          <span className="font-display text-lg font-bold text-white">Calls</span>
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-8 sm:py-12">
+      {!user.emailVerified && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-warning">
+          <span>Verify your email to secure your account.</span>
+          <Link className="font-bold underline underline-offset-2" to={`/verify-email?email=${encodeURIComponent(user.email)}`}>Verify email</Link>
         </div>
-        {user ? (
-          <div className="flex items-center gap-2">
-            <Link
-              to="/dashboard"
-              title="Account settings"
-              className="flex items-center gap-2 rounded-full border border-white/10 bg-white/10 py-1.5 pl-1.5 pr-3 backdrop-blur-xl transition hover:bg-white/15"
-            >
-              {user.avatarUrl ? (
-                <img
-                  src={`${API_URL}${user.avatarUrl}`}
-                  alt=""
-                  className="h-8 w-8 rounded-full object-cover"
-                />
-              ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
-                  {initials(user.name)}
-                </span>
-              )}
-              <span className="max-w-32 truncate text-sm font-semibold text-white">
-                {user.name}
-              </span>
-            </Link>
-            <button
-              type="button"
-              onClick={() => void handleLogout()}
-              title="Log out"
-              aria-label="Log out"
-              className="rounded-full border border-white/10 bg-white/10 p-2.5 text-zinc-400 backdrop-blur-xl transition hover:bg-white/20 hover:text-white"
-            >
-              <LogOut className="h-4 w-4" />
+      )}
+
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">
+            Welcome, {user.name.trim().split(/\s+/)[0]}
+          </h1>
+          <p className="mt-2 text-sm font-medium text-muted sm:text-base">Your classes and schedule in one place.</p>
+        </div>
+        {isTeacher && (
+          <div className="flex flex-wrap gap-2">
+            <Link to="/meetings?new=1" className="ui-button ui-button-secondary"><CalendarDays size={17} aria-hidden="true" /> Schedule class</Link>
+            <button type="button" onClick={() => void startInstant()} disabled={starting} className="ui-button ui-button-primary">
+              <Plus size={17} aria-hidden="true" /> {starting ? "Starting…" : "Start instant class"}
             </button>
           </div>
-        ) : (
-          <div className="flex items-center gap-2">
-            <Link
-              to="/login"
-              className="rounded-full border border-white/10 bg-white/10 px-5 py-2 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
-            >
-              Log in
-            </Link>
-            <Link
-              to="/signup"
-              className="rounded-full bg-white px-5 py-2 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200"
-            >
-              Sign up
-            </Link>
-          </div>
         )}
-      </header>
+      </div>
+      {instantError && <p role="alert" className="mb-4 text-sm text-danger">{instantError}</p>}
 
-      <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.3 }}
-        className="w-full max-w-md"
-      >
-        {user && !user.emailVerified && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm backdrop-blur-xl">
-            <span className="text-amber-200">Verify your email to secure your account.</span>
-            <Link
-              to={`/verify-email?email=${encodeURIComponent(user.email)}`}
-              className="shrink-0 font-semibold text-amber-100 hover:underline"
-            >
-              Verify
-            </Link>
-          </div>
-        )}
-
-        <div className="mb-8 text-center">
-          <h1 className="font-display text-4xl font-bold text-white">Multi-party Call</h1>
-          <p className="mt-2 text-zinc-400">Start or join a video room. Share the room code.</p>
-        </div>
-
-        <div className="rounded-3xl border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur-xl">
-          <label className="mb-4 block">
-            <span className="mb-1.5 block text-xs font-semibold text-zinc-300">Your name</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && join()}
-              placeholder={user?.name ?? "e.g. Anugrah"}
-              maxLength={40}
-              className="w-full rounded-full border border-white/10 bg-black/40 px-5 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:border-white/30 focus:outline-none"
-            />
-          </label>
-          <label className="mb-6 block">
-            <span className="mb-1.5 block text-xs font-semibold text-zinc-300">Room code</span>
-            <div className="flex gap-2">
-              <input
-                value={roomId}
-                onChange={(e) => setRoomId(e.target.value.toUpperCase())}
-                onKeyDown={(e) => e.key === "Enter" && join()}
-                placeholder="ABC123"
-                maxLength={16}
-                className="flex-1 rounded-full border border-white/10 bg-black/40 px-5 py-3 font-mono text-sm tracking-widest text-white placeholder:text-zinc-500 transition focus:border-white/30 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setRoomId(randomRoom())}
-                title="Random room code"
-                className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-zinc-300 transition hover:bg-white/20"
-              >
-                <Dices className="h-5 w-5" />
-              </button>
-            </div>
-          </label>
-          <button
-            type="button"
-            onClick={join}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-600 px-6 py-3.5 font-display text-lg font-bold text-white shadow-lg shadow-emerald-600/30 transition hover:bg-emerald-500"
-          >
-            <PhoneCall className="h-5 w-5" /> Join call
-          </button>
-          {user && (
-            <div className="mt-4 flex items-center justify-center gap-4 text-sm">
-              <Link to="/meetings" className="font-semibold text-emerald-400 hover:underline">
-                Meetings & schedule
-              </Link>
-              {user.role === "teacher" && (
-                <button
-                  type="button"
-                  onClick={() => void startInstantMeeting()}
-                  disabled={creatingInstant}
-                  className="inline-flex items-center gap-1.5 font-semibold text-zinc-300 transition hover:text-white disabled:opacity-50"
-                >
-                  <Zap className="h-4 w-4" />
-                  {creatingInstant ? "Creating…" : "New instant meeting"}
-                </button>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(19rem,22rem)]">
+        <div className="space-y-5">
+          <section aria-labelledby="next-class-title" className="class-feature relative isolate overflow-hidden rounded-panel border border-line px-6 py-8 sm:px-9 sm:py-11">
+            <div className="relative z-10 max-w-xl">
+              <span className="mb-6 grid size-12 place-items-center rounded-xl border border-[#a5c9bb] bg-white/60 text-accent-text">
+                <Video size={23} aria-hidden="true" />
+              </span>
+              <p className="mb-2 text-xs font-extrabold tracking-widest text-accent-text uppercase">Next class</p>
+              <h2 id="next-class-title" className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+                {isLoading ? "Loading schedule…" : isError ? "Schedule unavailable" : nextClass?.meeting.title ?? "No upcoming classes"}
+              </h2>
+              {nextClass ? (
+                <p className="mt-3 flex flex-wrap items-center gap-2 text-sm font-medium text-secondary">
+                  <Clock size={16} aria-hidden="true" />
+                  <time dateTime={nextClass.startAt.toISOString()}>{formatStart(nextClass.startAt)}</time>
+                  <span>· {nextClass.meeting.ownerName}</span>
+                </p>
+              ) : (
+                <p className="mt-3 max-w-sm text-sm leading-relaxed text-secondary sm:text-base">
+                  {isError ? "Open the schedule to try again." : isTeacher ? "Schedule a class or start one when you’re ready." : "You can still join a room with a code."}
+                </p>
+              )}
+              {nextClass ? (
+                <Link className="ui-button ui-button-primary mt-6" to={`/m/${nextClass.meeting.code}`}>
+                  {isTeacher && user.id === nextClass.meeting.ownerId ? "Start class" : "Join class"} <ArrowRight size={16} aria-hidden="true" />
+                </Link>
+              ) : (
+                <Link className="ui-button ui-button-secondary mt-6" to="/meetings">View schedule <ArrowRight size={16} aria-hidden="true" /></Link>
               )}
             </div>
-          )}
-          {instantError && (
-            <p className="mt-3 text-center text-sm text-red-400">{instantError}</p>
+          </section>
+
+          {laterClasses.length > 0 && (
+            <section aria-labelledby="coming-up-title" className="ui-card p-5 sm:p-6">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 id="coming-up-title" className="font-display text-xl font-extrabold">Coming up</h2>
+                <Link className="text-sm font-bold text-accent-text hover:underline" to="/meetings">Full schedule</Link>
+              </div>
+              <ul className="divide-y divide-line">
+                {laterClasses.slice(0, 3).map(({ meeting, startAt, index }) => (
+                  <li key={`${meeting.code}-${index}`}>
+                    <Link to={`/m/${meeting.code}`} className="flex items-center gap-3 rounded-lg py-3 hover:bg-soft">
+                      <CalendarDays size={19} className="shrink-0 text-accent-text" aria-hidden="true" />
+                      <span className="flex-1 text-sm font-bold">{meeting.title}</span>
+                      <time dateTime={startAt.toISOString()} className="text-right text-xs text-muted">{formatStart(startAt)}</time>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
         </div>
 
-        <p className="mt-6 text-center text-xs text-zinc-500">
-          Camera & microphone permission is requested on join. Works best in Chrome or Edge.
-        </p>
-      </motion.div>
+        <section className="ui-card p-5 sm:p-7">
+          <h2 className="font-display text-xl font-extrabold">Have a room code?</h2>
+          <p className="mt-2 text-sm text-muted">Use a code or invitation link, and check your devices before joining.</p>
+          <Link to="/join" className="ui-button ui-button-primary mt-5"><Video size={17} aria-hidden="true" /> Join a room</Link>
+        </section>
+      </div>
     </div>
   );
 }

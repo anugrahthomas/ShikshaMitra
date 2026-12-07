@@ -92,7 +92,7 @@ export default function AdminUsersPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 px-4 py-8">
+    <div className="px-4 py-8 sm:px-8 sm:py-12">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -104,33 +104,33 @@ export default function AdminUsersPage() {
             to="/dashboard"
             title="Back"
             aria-label="Back"
-            className="rounded-full border border-white/10 bg-white/10 p-2.5 text-zinc-300 backdrop-blur-xl transition hover:bg-white/20 hover:text-white"
+            className="rounded-full border border-line bg-soft p-2.5 text-secondary transition hover:bg-hover hover:text-ink"
           >
             <ArrowLeft className="h-5 w-5" />
           </Link>
           <div>
-            <h1 className="font-display text-2xl font-bold text-white">Manage users</h1>
-            <p className="text-sm text-zinc-400">Invite, import, suspend and reactivate accounts.</p>
+            <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Manage users</h1>
+            <p className="text-sm text-muted">Invite, import, suspend and reactivate accounts.</p>
           </div>
         </div>
 
         {/* Users */}
-        <section className="rounded-3xl border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur-xl">
-          <h2 className="mb-4 font-display text-lg font-bold text-white">Users</h2>
+        <section className="ui-card p-5 sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold text-ink">Users</h2>
           <FormError message={statusError ? apiErrorMessage(statusError) : null} />
           <FormError message={roleError ? apiErrorMessage(roleError) : null} />
           {usersLoading ? (
-            <p className="text-sm text-zinc-400">Loading…</p>
+            <p className="text-sm text-muted">Loading…</p>
           ) : (
             <>
             <div className="space-y-2">
               {(usersData?.users ?? []).map((u) => (
-                <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-black/30 px-4 py-3">
+                <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-soft px-4 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {u.name} <span className="font-normal text-zinc-400">· {u.email}</span>
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {u.name} <span className="font-normal text-muted">· {u.email}</span>
                     </p>
-                    <p className="text-xs text-zinc-500">
+                    <p className="text-xs text-muted">
                       {u.role} · {u.status === "suspended" ? "suspended" : "active"}
                       {u.emailVerified ? " · email verified" : " · email unverified"}
                       {u.twoFactorEnabled ? " · 2FA on" : ""} · joined {timeAgo(u.createdAt)}
@@ -147,10 +147,10 @@ export default function AdminUsersPage() {
                           role: e.target.value as "teacher" | "student",
                         }).unwrap().catch(() => {})
                       }
-                      className="cursor-pointer rounded-full border border-white/10 bg-zinc-800 px-2 py-1.5 text-xs font-semibold text-white outline-none disabled:opacity-50"
+                      className="cursor-pointer rounded-full border border-line bg-soft px-2 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
                     >
-                      <option value="student" className="text-zinc-900">Student</option>
-                      <option value="teacher" className="text-zinc-900">Teacher</option>
+                      <option value="student" className="text-ink">Student</option>
+                      <option value="teacher" className="text-ink">Teacher</option>
                     </select>
                     {u.id !== user.id && (
                       <button
@@ -164,8 +164,8 @@ export default function AdminUsersPage() {
                         }
                         className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${
                           u.status === "suspended"
-                            ? "bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30"
-                            : "bg-red-500/20 text-red-300 hover:bg-red-500/30"
+                            ? "bg-emerald-600/20 text-accent-text hover:bg-emerald-600/30"
+                            : "bg-red-500/20 text-danger hover:bg-red-500/30"
                         }`}
                       >
                         {u.status === "suspended" ? "Reactivate" : "Suspend"}
@@ -175,7 +175,7 @@ export default function AdminUsersPage() {
                 </div>
               ))}
               {(usersData?.users ?? []).length === 0 && (
-                <p className="text-sm text-zinc-500">No users yet.</p>
+                <p className="text-sm text-muted">No users yet.</p>
               )}
             </div>
             <div className="mt-4 flex items-center justify-between">
@@ -183,16 +183,16 @@ export default function AdminUsersPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage(page - 1)}
-                className="rounded-full border border-white/10 px-4 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/5 disabled:opacity-40"
+                className="rounded-full border border-line px-4 py-1.5 text-xs font-semibold text-secondary transition hover:bg-soft disabled:opacity-40"
               >
                 Previous
               </button>
-              <span className="text-xs text-zinc-500">Page {page}</span>
+              <span className="text-xs text-muted">Page {page}</span>
               <button
                 type="button"
                 disabled={(usersData?.users ?? []).length < ADMIN_PAGE_SIZE}
                 onClick={() => setPage(page + 1)}
-                className="rounded-full border border-white/10 px-4 py-1.5 text-xs font-semibold text-zinc-300 transition hover:bg-white/5 disabled:opacity-40"
+                className="rounded-full border border-line px-4 py-1.5 text-xs font-semibold text-secondary transition hover:bg-soft disabled:opacity-40"
               >
                 Next
               </button>
@@ -202,11 +202,11 @@ export default function AdminUsersPage() {
         </section>
 
         {/* Invitations */}
-        <section className="rounded-3xl border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur-xl">
-          <h2 className="mb-4 font-display text-lg font-bold text-white">Invite someone</h2>
+        <section className="ui-card p-5 sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold text-ink">Invite someone</h2>
           <form onSubmit={submitInvite} className="space-y-4">
             <FormError message={inviteError ? apiErrorMessage(inviteError) : null} />
-            {inviteSent && <p className="text-sm font-semibold text-emerald-300">{inviteSent}</p>}
+            {inviteSent && <p className="text-sm font-semibold text-accent-text">{inviteSent}</p>}
             <div className="grid gap-4 sm:grid-cols-[1fr_180px]">
               <Field
                 label="Email"
@@ -217,26 +217,26 @@ export default function AdminUsersPage() {
                 onChange={(e) => setInviteEmail(e.target.value)}
               />
               <div>
-                <span className="mb-1.5 block text-xs font-semibold text-zinc-300">Role</span>
+                <span className="mb-1.5 block text-xs font-semibold text-secondary">Role</span>
                 <select
                   value={inviteRole}
                   onChange={(e) => setInviteRole(e.target.value as "teacher" | "student")}
-                  className="w-full cursor-pointer rounded-xl border border-white/10 bg-zinc-800 px-4 py-3 text-sm font-semibold text-white outline-none focus:border-emerald-500"
+                  className="w-full cursor-pointer rounded-xl border border-line bg-soft px-4 py-3 text-sm font-semibold text-ink focus:border-accent"
                 >
-                  <option value="student" className="text-zinc-900">Student</option>
-                  <option value="teacher" className="text-zinc-900">Teacher</option>
+                  <option value="student" className="text-ink">Student</option>
+                  <option value="teacher" className="text-ink">Teacher</option>
                 </select>
               </div>
             </div>
             <button
               type="submit"
               disabled={inviting}
-              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-semibold text-ink transition hover:bg-accent-hover disabled:opacity-50"
             >
               <MailPlus className="h-4 w-4" /> {inviting ? "Sending…" : "Send invitation"}
             </button>
           </form>
-          <div className="mt-5 space-y-2 border-t border-white/10 pt-4">
+          <div className="mt-5 space-y-2 border-t border-line pt-4">
             {(invitesData?.invites ?? []).map((inv) => {
               const state = inv.usedAt
                 ? "used"
@@ -245,26 +245,26 @@ export default function AdminUsersPage() {
                   : "pending";
               return (
                 <div key={`${inv.email}-${inv.createdAt}`} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="text-zinc-300">
+                  <span className="text-secondary">
                     {inv.email} · {inv.role} · invited by {inv.invitedByName}
                   </span>
-                  <span className="text-xs text-zinc-500">
+                  <span className="text-xs text-muted">
                     {state} · {timeAgo(inv.createdAt)}
                   </span>
                 </div>
               );
             })}
             {(invitesData?.invites ?? []).length === 0 && (
-              <p className="text-sm text-zinc-500">No invitations yet.</p>
+              <p className="text-sm text-muted">No invitations yet.</p>
             )}
           </div>
         </section>
 
         {/* Bulk import */}
-        <section className="rounded-3xl border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur-xl">
-          <h2 className="mb-4 font-display text-lg font-bold text-white">Bulk import (CSV)</h2>
-          <p className="mb-4 text-sm text-zinc-400">
-            Upload a CSV with columns <span className="font-mono text-zinc-300">name, email, role</span> (header
+        <section className="ui-card p-5 sm:p-6">
+          <h2 className="mb-4 font-display text-lg font-bold text-ink">Bulk import (CSV)</h2>
+          <p className="mb-4 text-sm text-muted">
+            Upload a CSV with columns <span className="font-mono text-secondary">name, email, role</span> (header
             optional, role defaults to student, max 100 rows). Each new user gets a verification email and sets
             their password with Forgot password.
           </p>
@@ -281,28 +281,28 @@ export default function AdminUsersPage() {
               type="button"
               disabled={importing}
               onClick={() => fileRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white transition hover:bg-white/20 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-full bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
             >
               <Upload className="h-4 w-4" /> {importing ? "Importing…" : "Choose CSV file"}
             </button>
             <button
               type="button"
               onClick={downloadTemplate}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:bg-white/20 hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-soft px-4 py-2 text-sm font-semibold text-secondary transition hover:bg-hover hover:text-ink"
             >
               <Download className="h-4 w-4" /> Template
             </button>
           </div>
           {importResult && (
             <div className="mt-4 space-y-1 text-sm">
-              <p className="font-semibold text-emerald-300">
+              <p className="font-semibold text-accent-text">
                 Created {importResult.created.length} account(s).
               </p>
               {importResult.skipped.map((s) => (
-                <p key={s} className="text-zinc-400">Skipped: {s}</p>
+                <p key={s} className="text-muted">Skipped: {s}</p>
               ))}
               {importResult.errors.map((e) => (
-                <p key={e} className="text-red-400">{e}</p>
+                <p key={e} className="text-danger">{e}</p>
               ))}
             </div>
           )}

@@ -90,3 +90,17 @@ export async function downloadRecording(
   anchor.remove();
   URL.revokeObjectURL(objectUrl);
 }
+
+
+export async function recordingPlaybackUrl(recording: RecordingView, token: string | undefined, signal: AbortSignal): Promise<string> {
+  const response = await fetch(recordingDownloadHref(recording.url) + "/playback-ticket", {
+    method: "POST",
+    headers: token ? { Authorization: "Bearer " + token } : undefined,
+    signal,
+  });
+  const data = await response.json().catch(() => null) as { path?: string; error?: string } | null;
+  if (!response.ok || !data?.path?.startsWith(recording.url + "/play?")) {
+    throw new Error(data?.error ?? "Couldn’t open this recording.");
+  }
+  return recordingDownloadHref(data.path);
+}

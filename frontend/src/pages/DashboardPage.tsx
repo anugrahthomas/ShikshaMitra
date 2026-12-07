@@ -34,8 +34,8 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="rounded-3xl border border-white/10 bg-white/10 p-6 shadow-2xl backdrop-blur-xl">
-      <h2 className="mb-5 font-display text-lg font-bold text-white">{title}</h2>
+    <section className="ui-card p-5 sm:p-6">
+      <h2 className="mb-5 font-display text-lg font-bold text-ink">{title}</h2>
       {children}
     </section>
   );
@@ -148,7 +148,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-zinc-950 px-4 py-8">
+    <div className="relative px-4 py-8 sm:px-8 sm:py-12">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -161,21 +161,21 @@ export default function DashboardPage() {
               to="/"
               title="Back"
               aria-label="Back"
-              className="rounded-full border border-white/10 bg-white/10 p-2.5 text-zinc-300 backdrop-blur-xl transition hover:bg-white/20 hover:text-white"
+              className="rounded-full border border-line bg-soft p-2.5 text-secondary transition hover:bg-hover hover:text-ink"
             >
               <ArrowLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="font-display text-2xl font-bold text-white">
+              <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
                 Account settings
               </h1>
-              <p className="text-sm text-zinc-400">{user.email}</p>
+              <p className="text-sm text-muted">{user.email}</p>
             </div>
           </div>
           {user.role === "teacher" && (
             <Link
               to="/admin/users"
-              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
+              className="flex items-center gap-1.5 rounded-full border border-line bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover"
             >
               <Users className="h-4 w-4" /> Manage users
             </Link>
@@ -189,16 +189,16 @@ export default function DashboardPage() {
                 <img
                   src={avatarSrc}
                   alt="Avatar"
-                  className="h-20 w-20 rounded-full object-cover ring-2 ring-white/20"
+                  className="h-20 w-20 rounded-full object-cover ring-2 ring-line"
                 />
               ) : (
-                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-2xl font-bold text-white ring-2 ring-white/20">
+                <div className="flex h-20 w-20 items-center justify-center rounded-full bg-accent text-2xl font-bold text-ink ring-2 ring-line">
                   {initials(user.name)}
                 </div>
               )}
               {(uploading || removing) && (
                 <div className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60">
-                  <Loader2 className="h-6 w-6 animate-spin text-white" />
+                  <Loader2 className="h-6 w-6 animate-spin text-ink" />
                 </div>
               )}
             </div>
@@ -214,7 +214,7 @@ export default function DashboardPage() {
                 type="button"
                 disabled={uploading}
                 onClick={() => fileRef.current?.click()}
-                className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20 disabled:opacity-50"
+                className="flex items-center gap-1.5 rounded-full border border-line bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover disabled:opacity-50"
               >
                 <Camera className="h-4 w-4" />
                 {user.avatarUrl ? "Change" : "Add avatar"}
@@ -224,7 +224,7 @@ export default function DashboardPage() {
                   type="button"
                   disabled={removing}
                   onClick={() => void handleRemoveAvatar()}
-                  className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-zinc-300 transition hover:bg-white/20 hover:text-white disabled:opacity-50"
+                  className="flex items-center gap-1.5 rounded-full border border-line bg-soft px-4 py-2 text-sm font-semibold text-secondary transition hover:bg-hover hover:text-ink disabled:opacity-50"
                 >
                   <Trash2 className="h-4 w-4" /> Remove
                 </button>
@@ -244,7 +244,7 @@ export default function DashboardPage() {
           <form onSubmit={(e) => void saveProfile(e)} className="space-y-4">
             <FormError message={profileError ? apiErrorMessage(profileError) : null} />
             {savedMsg && (
-              <p className="text-sm font-semibold text-emerald-300">{savedMsg}</p>
+              <p className="text-sm font-semibold text-accent-text">{savedMsg}</p>
             )}
             <Field
               label="Name"
@@ -264,30 +264,30 @@ export default function DashboardPage() {
               onChange={(e) => setPhone(e.target.value)}
             />
             <div>
-              <span className="mb-1.5 block text-xs font-semibold text-zinc-300">
+              <span className="mb-1.5 block text-xs font-semibold text-secondary">
                 Your role
               </span>
-              <p className="text-sm text-zinc-200">
+              <p className="text-sm text-ink">
                 {user.role === "teacher" ? "Teacher" : "Student"}
               </p>
-              <p className="mt-1.5 text-xs text-zinc-500">
+              <p className="mt-1.5 text-xs text-muted">
                 Teachers can mute everyone, remove people and lock the meeting. Only a teacher
                 admin can change your role.
               </p>
             </div>
             <div>
-              <span className="mb-1.5 block text-xs font-semibold text-zinc-300">
+              <span className="mb-1.5 block text-xs font-semibold text-secondary">
                 Email
               </span>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm text-zinc-200">{user.email}</span>
+                <span className="text-sm text-ink">{user.email}</span>
                 {user.emailVerified ? (
-                  <span className="flex items-center gap-1 rounded-full bg-emerald-600/20 px-2.5 py-1 text-xs font-semibold text-emerald-300">
+                  <span className="flex items-center gap-1 rounded-full bg-emerald-600/20 px-2.5 py-1 text-xs font-semibold text-accent-text">
                     <BadgeCheck className="h-3.5 w-3.5" /> Verified
                   </span>
                 ) : (
                   <>
-                    <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-amber-300">
+                    <span className="rounded-full bg-amber-500/20 px-2.5 py-1 text-xs font-semibold text-warning">
                       Not verified
                     </span>
                     <button
@@ -296,7 +296,7 @@ export default function DashboardPage() {
                       onClick={() =>
                         void resendVerification({ email: user.email }).catch(() => {})
                       }
-                      className="text-xs font-semibold text-white hover:underline disabled:opacity-50"
+                      className="text-xs font-semibold text-ink hover:underline disabled:opacity-50"
                     >
                       {resent ? "Email sent" : resending ? "Sending…" : "Resend verification"}
                     </button>
@@ -316,7 +316,7 @@ export default function DashboardPage() {
               }
             />
             {securityMsg && (
-              <p className="text-sm font-semibold text-emerald-300">{securityMsg}</p>
+              <p className="text-sm font-semibold text-accent-text">{securityMsg}</p>
             )}
             <Field
               label="Current password"
@@ -350,7 +350,7 @@ export default function DashboardPage() {
             <SubmitButton loading={changingPw}>Change password</SubmitButton>
           </form>
 
-          <div className="mt-6 border-t border-white/10 pt-5">
+          <div className="mt-6 border-t border-line pt-5">
             <SecuritySettings />
           </div>
         </Section>

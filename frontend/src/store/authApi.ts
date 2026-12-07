@@ -6,7 +6,7 @@ import {
   type FetchBaseQueryError,
 } from "@reduxjs/toolkit/query/react";
 import type { RootState } from "./index.ts";
-import { refreshAccessToken } from "./refreshToken.ts";
+import { changeSession, currentAccessToken, refreshAccessToken } from "./refreshToken.ts";
 
 export const API_URL =
   (import.meta.env.VITE_API_URL as string | undefined) ?? "https://localhost:3000";
@@ -74,28 +74,49 @@ const baseQuery = fetchBaseQuery({
   credentials: "include", // refresh-token cookie
   prepareHeaders: (headers, { getState }) => {
     const token = (getState() as RootState).auth.accessToken;
-    if (token) headers.set("authorization", `Bearer ${token}`);
+    if (token && !headers.has("authorization")) headers.set("authorization", `Bearer ${token}`);
     return headers;
   },
 });
 
-/**
- * On 401, silently refresh the access token (httpOnly cookie) and retry once.
- * The refresh itself is shared across slices (see refreshToken.ts) so two
- * queries 401ing together do not race each other into a logout.
- */
+const sessionChangePaths = new Set(["/signup", "/login", "/login/2fa", "/logout"]);
+const standaloneAuthPaths = new Set([...sessionChangePaths, "/refresh", "/reset-password", "/forgot-password", "/resend-verification"]);
+
+/** Retry an expired session once, without replaying a sign-in or using a different session. */
 const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   async (args, api, extraOptions) => {
+    const path = typeof args === "string" ? args : args.url;
+    if (sessionChangePaths.has(path)) {
+      return changeSession(async () => baseQuery(args, api, extraOptions));
+    }
+    const initialToken = currentAccessToken(api);
     let result = await baseQuery(args, api, extraOptions);
-    if (result.error && result.error.status === 401) {
-      const url = typeof args === "string" ? args : args.url;
-      if (url !== "/refresh" && url !== "/logout") {
-        const token = await refreshAccessToken(api);
-        if (token) result = await baseQuery(args, api, extraOptions);
+    const readProfile = path === "/me" && api.type === "query";
+
+    if (readProfile && initialToken !== currentAccessToken(api)) {
+      // A startup profile request can outlive sign-in or logout. Only a
+      // fresh profile response for the current session may update Redux.
+      const newToken = currentAccessToken(api);
+      if (newToken) {
+        const profile = await baseQuery(args, api, extraOptions);
+        if (newToken === currentAccessToken(api)) return profile;
+      }
+      return { error: { status: 401, data: { error: "Session changed" } } };
+    }
+
+    if (result.error?.status === 401 && !standaloneAuthPaths.has(path) && initialToken === currentAccessToken(api)) {
+      const token = await refreshAccessToken(api);
+      if (token && token === currentAccessToken(api)) {
+        result = await baseQuery(args, api, extraOptions);
+        if (readProfile && token !== currentAccessToken(api)) {
+          return { error: { status: 401, data: { error: "Session changed" } } };
+        }
       }
     }
     return result;
   };
+
+const SIGN_IN_TIMEOUT = 15_000;
 
 export const authApi = createApi({
   reducerPath: "authApi",
@@ -107,11 +128,11 @@ export const authApi = createApi({
       invalidatesTags: ["Me"],
     }),
     login: b.mutation<LoginResponse, { email: string; password: string }>({
-      query: (body) => ({ url: "/login", method: "POST", body }),
+      query: (body) => ({ url: "/login", method: "POST", body, timeout: SIGN_IN_TIMEOUT }),
       invalidatesTags: ["Me"],
     }),
     login2fa: b.mutation<AuthResponse, { twoFactorToken: string; code: string }>({
-      query: (body) => ({ url: "/login/2fa", method: "POST", body }),
+      query: (body) => ({ url: "/login/2fa", method: "POST", body, timeout: SIGN_IN_TIMEOUT }),
       invalidatesTags: ["Me"],
     }),
     logout: b.mutation<{ ok: boolean }, void>({
@@ -120,8 +141,21 @@ export const authApi = createApi({
     refresh: b.mutation<{ accessToken: string }, void>({
       query: () => ({ url: "/refresh", method: "POST" }),
     }),
+    completeOAuth: b.mutation<AuthResponse, string>({
+      async queryFn(accessToken, api, options) {
+        // Use the provider's new token on a separate request. A cached /me
+        // response or the old refresh cookie must never complete this login.
+        const result = await baseQuery({
+          url: "/me", headers: { Authorization: `Bearer ${accessToken}` }, timeout: SIGN_IN_TIMEOUT,
+        }, api, options);
+        if (result.error) return { error: result.error };
+        const user = (result.data as { user?: User } | undefined)?.user;
+        if (!user?.id) return { error: { status: "CUSTOM_ERROR", error: "Missing sign-in profile" } };
+        return { data: { user, accessToken } };
+      },
+    }),
     getMe: b.query<{ user: User }, void>({
-      query: () => "/me",
+      query: () => ({ url: "/me", timeout: SIGN_IN_TIMEOUT }),
       providesTags: ["Me"],
     }),
     verifyEmail: b.query<{ ok: boolean }, string>({
@@ -259,6 +293,10 @@ export const {
 
 /** Pull the backend `{ error }` message out of an RTK Query error. */
 export function apiErrorMessage(err: unknown, fallback = "Something went wrong"): string {
+  if (typeof err === "object" && err !== null && "status" in err) {
+    if (err.status === "FETCH_ERROR") return "Couldn’t reach the server. Check your connection and try again.";
+    if (err.status === "TIMEOUT_ERROR") return "The server took too long to respond. Try again.";
+  }
   if (typeof err === "object" && err !== null && "data" in err) {
     const data = (err as { data?: unknown }).data;
     if (typeof data === "object" && data !== null && "error" in data) {

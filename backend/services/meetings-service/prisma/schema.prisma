@@ -27,6 +27,7 @@ model Meeting {
   type         String   @default("scheduled")
   /** scheduled | cancelled (cancel keeps the record for the past list) */
   status       String   @default("scheduled")
+  format       String?  // interactive | audio-only | webinar | large-classroom
   /** UTC instants; the creator's IANA zone is kept for display */
   startAt      DateTime
   endAt        DateTime?
@@ -88,4 +89,19 @@ model AttendanceReport {
   qualitySummary Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+}
+
+// Every completed run of a class. Reposting the same run is idempotent.
+model AttendanceSession {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  meetingCode    String
+  roomId         String
+  startedAt      DateTime
+  endedAt        DateTime
+  attendees      Json
+  qualitySummary Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([meetingCode, startedAt])
 }

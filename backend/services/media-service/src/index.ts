@@ -7,7 +7,7 @@ import { WorkerManager } from "./mediasoup/worker.js";
 import { attachSignaling } from "./signaling/socket.js";
 import { attachBoardFiles } from "./signaling/boardFiles.js";
 import { attachChatFiles } from "./signaling/chatFiles.js";
-import { attachRecordings } from "./signaling/recordings.js";
+import { attachRecordings, restoreRecordingMetadata } from "./signaling/recordings.js";
 import { attachAttendanceRoutes } from "./signaling/attendance.js";
 
 async function main(): Promise<void> {
@@ -22,6 +22,7 @@ async function main(): Promise<void> {
   const rooms = attachSignaling(io, workers);
   attachChatFiles(app, io, rooms);
   attachBoardFiles(app, rooms);
+  await restoreRecordingMetadata();
   attachRecordings(app, io, rooms);
   attachAttendanceRoutes(app);
 

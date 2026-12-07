@@ -54,8 +54,8 @@ export default function BreakoutPanel({
     count: number,
     assignments?: Record<string, number>,
     durationMinutes?: number,
-  ) => Promise<void>;
-  onMove: (socketId: string, breakoutIndex: number) => Promise<void>;
+  ) => Promise<unknown>;
+  onMove: (socketId: string, breakoutIndex: number) => Promise<unknown>;
   onMoveToMain: (socketId: string) => Promise<void>;
   onBroadcast: (text: string) => Promise<void>;
   onRecall: () => Promise<void>;
@@ -92,7 +92,7 @@ export default function BreakoutPanel({
   }, [endsAt]);
   const remaining = session === null ? null : formatBreakoutRemaining(session.endsAt, now);
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
@@ -153,52 +153,52 @@ export default function BreakoutPanel({
       : null;
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/70 shadow-2xl backdrop-blur-xl">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-2xl backdrop-blur-xl">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
           <Split className="h-4 w-4" /> Breakout rooms
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close breakout rooms"
-          className="rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
 
-      {error && <p className="px-4 pt-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="px-4 pt-2 text-xs text-danger">{error}</p>}
 
       <div className="slim-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3">
         {!session && (
-          <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-            <h3 className="text-sm font-bold text-white">New breakout session</h3>
+          <div className="space-y-3 rounded-2xl border border-line bg-soft p-3">
+            <h3 className="text-sm font-bold text-ink">New breakout session</h3>
             <div className="flex items-center gap-3">
-              <span className="text-sm text-zinc-400">Rooms</span>
+              <span className="text-sm text-muted">Rooms</span>
               <button
                 type="button"
                 disabled={busy || count <= BREAKOUT_MIN_COUNT}
                 onClick={() => setCount(count - 1)}
                 aria-label="Fewer rooms"
-                className="rounded-lg bg-zinc-800 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                className="rounded-lg bg-soft px-3 py-1.5 text-sm font-bold text-ink transition hover:bg-hover disabled:opacity-40"
               >
                 -
               </button>
-              <span className="w-6 text-center text-sm font-bold text-white">{count}</span>
+              <span className="w-6 text-center text-sm font-bold text-ink">{count}</span>
               <button
                 type="button"
                 disabled={busy || count >= BREAKOUT_MAX_COUNT}
                 onClick={() => setCount(count + 1)}
                 aria-label="More rooms"
-                className="rounded-lg bg-zinc-800 px-3 py-1.5 text-sm font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                className="rounded-lg bg-soft px-3 py-1.5 text-sm font-bold text-ink transition hover:bg-hover disabled:opacity-40"
               >
                 +
               </button>
-              <span className="text-xs text-zinc-500">1 to 8</span>
+              <span className="text-xs text-muted">1 to 8</span>
             </div>
             <label className="block space-y-1">
-              <span className="text-sm text-zinc-400">Time limit (minutes, optional)</span>
+              <span className="text-sm text-muted">Time limit (minutes, optional)</span>
               <input
                 type="number"
                 min={1}
@@ -207,24 +207,24 @@ export default function BreakoutPanel({
                 disabled={busy}
                 onChange={(e) => setDurationText(e.target.value)}
                 placeholder="No limit"
-                className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
               />
             </label>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Blank means no time limit. With a limit, everyone returns to the main room when the time is up.
             </p>
             {others.length === 0 ? (
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-muted">
                 Nobody else is here yet — rooms will open empty and people can be moved in as they join.
               </p>
             ) : (
               <div className="space-y-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">
+                <p className="text-xs font-bold uppercase tracking-wide text-muted">
                   Assign (optional)
                 </p>
                 {others.map((p) => (
                   <div key={p.socketId} className="flex items-center gap-2">
-                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
+                    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                       {p.name}
                     </span>
                     <select
@@ -234,7 +234,7 @@ export default function BreakoutPanel({
                         setPicks({ ...picks, [p.socketId]: e.target.value })
                       }
                       title={"Assign " + p.name + " to a breakout room"}
-                      className="cursor-pointer rounded-lg border border-white/10 bg-zinc-800 px-2 py-1.5 text-xs font-semibold text-white outline-none"
+                      className="cursor-pointer rounded-lg border border-line bg-soft px-2 py-1.5 text-xs font-semibold text-ink"
                     >
                       <option value="" className="text-zinc-900">
                         Stay in main room
@@ -247,7 +247,7 @@ export default function BreakoutPanel({
                     </select>
                   </div>
                 ))}
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted">
                   Anyone left on "Stay in main room" is not moved. You stay in the main room.
                 </p>
               </div>
@@ -257,7 +257,7 @@ export default function BreakoutPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => create(false)}
-                className="flex-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                className="flex-1 rounded-xl bg-accent px-3 py-2 text-xs font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
               >
                 Auto-split
               </button>
@@ -265,7 +265,7 @@ export default function BreakoutPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => create(true)}
-                className="flex-1 rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                className="flex-1 rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
               >
                 Create with assignments
               </button>
@@ -284,16 +284,16 @@ export default function BreakoutPanel({
                   type="button"
                   disabled={busy}
                   onClick={() => void run(onReturnToMain)}
-                  className="w-full rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-sky-500 disabled:opacity-40"
+                  className="w-full rounded-xl bg-sky-600 px-3 py-2 text-xs font-bold text-ink transition hover:bg-sky-500 disabled:opacity-40"
                 >
                   Return to main room
                 </button>
               </div>
             )}
 
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3">
-              <h3 className="text-sm font-bold text-white">Time limit</h3>
-              <p className="text-sm text-zinc-300">
+            <div className="space-y-2 rounded-2xl border border-line bg-soft p-3">
+              <h3 className="text-sm font-bold text-ink">Time limit</h3>
+              <p className="text-sm text-secondary">
                 {remaining === null
                   ? "No time limit — rooms stay open until you recall everyone, close all rooms, or end the meeting."
                   : "Time remaining: " + remaining}
@@ -308,13 +308,13 @@ export default function BreakoutPanel({
                   onChange={(e) => setDurationEditText(e.target.value)}
                   placeholder="Minutes (1-180)"
                   aria-label="New time limit in minutes"
-                  className="min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
                 />
                 <button
                   type="button"
                   disabled={busy}
                   onClick={applyDuration}
-                  className="shrink-0 rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                  className="shrink-0 rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
                 >
                   Set
                 </button>
@@ -323,7 +323,7 @@ export default function BreakoutPanel({
                   disabled={busy || session.endsAt === null}
                   onClick={() => void run(() => onSetDuration(0))}
                   title="Clear the time limit"
-                  className="shrink-0 rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                  className="shrink-0 rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
                 >
                   Clear
                 </button>
@@ -331,7 +331,7 @@ export default function BreakoutPanel({
             </div>
 
             {session.rooms.map((room) => (
-              <div key={room.index} className="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <div key={room.index} className="rounded-2xl border border-line bg-soft p-3">
                 {renamingIndex === room.index ? (
                   <div className="flex items-center gap-2">
                     <input
@@ -351,7 +351,7 @@ export default function BreakoutPanel({
                       maxLength={40}
                       aria-label="Room name"
                       autoFocus
-                      className="min-w-0 flex-1 rounded-xl border border-white/10 bg-zinc-800 px-3 py-1.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                      className="min-w-0 flex-1 rounded-xl border border-line bg-soft px-3 py-1.5 text-sm text-ink focus:border-accent focus-visible:outline-2"
                     />
                     <button
                       type="button"
@@ -362,7 +362,7 @@ export default function BreakoutPanel({
                           setRenamingIndex(null);
                         })
                       }
-                      className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                      className="shrink-0 rounded-lg bg-accent px-2.5 py-1.5 text-xs font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
                     >
                       Save
                     </button>
@@ -370,14 +370,14 @@ export default function BreakoutPanel({
                       type="button"
                       disabled={busy}
                       onClick={() => setRenamingIndex(null)}
-                      className="shrink-0 rounded-lg bg-zinc-800 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                      className="shrink-0 rounded-lg bg-soft px-2.5 py-1.5 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
                     >
                       Cancel
                     </button>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-white">
+                    <h3 className="min-w-0 flex-1 truncate text-sm font-bold text-ink">
                       {room.name} · {room.members.length}
                     </h3>
                     <button
@@ -388,7 +388,7 @@ export default function BreakoutPanel({
                         setRenameText(room.name);
                       }}
                       title={"Rename " + room.name}
-                      className="shrink-0 rounded-lg bg-zinc-800 px-2 py-1 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-700 hover:text-white disabled:opacity-40"
+                      className="shrink-0 rounded-lg bg-soft px-2 py-1 text-xs font-semibold text-secondary transition hover:bg-hover hover:text-ink disabled:opacity-40"
                     >
                       Rename
                     </button>
@@ -397,19 +397,19 @@ export default function BreakoutPanel({
                       disabled={busy || (visitingBreakout && myBreakoutIndex === room.index)}
                       onClick={() => void run(() => onVisit(room.index))}
                       title={"Visit " + room.name}
-                      className="shrink-0 rounded-lg bg-zinc-800 px-2 py-1 text-xs font-semibold text-zinc-300 transition hover:bg-zinc-700 hover:text-white disabled:opacity-40"
+                      className="shrink-0 rounded-lg bg-soft px-2 py-1 text-xs font-semibold text-secondary transition hover:bg-hover hover:text-ink disabled:opacity-40"
                     >
                       {visitingBreakout && myBreakoutIndex === room.index ? "Visiting" : "Visit"}
                     </button>
                   </div>
                 )}
                 {room.members.length === 0 ? (
-                  <p className="mt-1 text-xs text-zinc-500">Empty</p>
+                  <p className="mt-1 text-xs text-muted">Empty</p>
                 ) : (
                   <div className="mt-2 space-y-2">
                     {room.members.map((m) => (
                       <div key={m.socketId} className="flex items-center gap-2">
-                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
+                        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                           {m.name}
                         </span>
                         <select
@@ -424,7 +424,7 @@ export default function BreakoutPanel({
                             }
                           }}
                           title={"Move " + m.name + " to another breakout room or back to the main room"}
-                          className="cursor-pointer rounded-lg border border-white/10 bg-zinc-800 px-2 py-1.5 text-xs font-semibold text-white outline-none"
+                          className="cursor-pointer rounded-lg border border-line bg-soft px-2 py-1.5 text-xs font-semibold text-ink"
                         >
                           <option value="main" className="text-zinc-900">
                             Main room
@@ -443,12 +443,12 @@ export default function BreakoutPanel({
             ))}
 
             {stillMain.length > 0 && (
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
-                <h3 className="text-sm font-bold text-white">Still in main room</h3>
+              <div className="rounded-2xl border border-line bg-soft p-3">
+                <h3 className="text-sm font-bold text-ink">Still in main room</h3>
                 <div className="mt-2 space-y-2">
                   {stillMain.map((p) => (
                     <div key={p.socketId} className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                         {p.name}
                       </span>
                       <select
@@ -459,7 +459,7 @@ export default function BreakoutPanel({
                           void run(() => onMove(p.socketId, Number(e.target.value)))
                         }
                         title={"Move " + p.name + " to a breakout room"}
-                        className="cursor-pointer rounded-lg border border-white/10 bg-zinc-800 px-2 py-1.5 text-xs font-semibold text-white outline-none"
+                        className="cursor-pointer rounded-lg border border-line bg-soft px-2 py-1.5 text-xs font-semibold text-ink"
                       >
                         <option value="" className="text-zinc-900">
                           Move to…
@@ -476,8 +476,8 @@ export default function BreakoutPanel({
               </div>
             )}
 
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3">
-              <h3 className="text-sm font-bold text-white">Broadcast to all breakouts</h3>
+            <div className="space-y-2 rounded-2xl border border-line bg-soft p-3">
+              <h3 className="text-sm font-bold text-ink">Broadcast to all breakouts</h3>
               <input
                 value={broadcastText}
                 onChange={(e) => setBroadcastText(e.target.value)}
@@ -491,7 +491,7 @@ export default function BreakoutPanel({
                 }}
                 placeholder="Message for every breakout room"
                 maxLength={1000}
-                className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
               />
               <button
                 type="button"
@@ -502,7 +502,7 @@ export default function BreakoutPanel({
                     setBroadcastText("");
                   })
                 }
-                className="w-full rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+                className="w-full rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
               >
                 Send to all breakouts
               </button>
@@ -513,7 +513,7 @@ export default function BreakoutPanel({
                 type="button"
                 disabled={busy}
                 onClick={() => void run(onRecall)}
-                className="flex-1 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                className="flex-1 rounded-xl bg-accent px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
               >
                 Recall everyone to the main room
               </button>
@@ -522,12 +522,12 @@ export default function BreakoutPanel({
                 disabled={busy}
                 onClick={() => void run(onCloseAll)}
                 title="End the session immediately"
-                className="flex-1 rounded-xl bg-red-600 px-3 py-2.5 text-sm font-bold text-white transition hover:bg-red-500 disabled:opacity-40"
+                className="flex-1 rounded-xl bg-red-600 px-3 py-2.5 text-sm font-bold text-ink transition hover:bg-red-500 disabled:opacity-40"
               >
                 Close all rooms
               </button>
             </div>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted">
               Recall brings everyone back and leaves the session to end on the server&apos;s own path; Close all ends the session right away.
             </p>
           </div>

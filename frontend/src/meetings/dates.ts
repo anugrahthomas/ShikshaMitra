@@ -65,6 +65,11 @@ export function flattenOccurrences(meetings: Meeting[]): OccurrenceRow[] {
   return rows;
 }
 
+export function isUpcomingClass(row: OccurrenceRow, now: number): boolean {
+  return row.meeting.status !== "cancelled" &&
+    (row.endAt ? row.endAt.getTime() > now : row.startAt.getTime() >= now);
+}
+
 /** Group occurrence rows by their local day. */
 export function groupByDay(rows: OccurrenceRow[]): Map<string, OccurrenceRow[]> {
   const map = new Map<string, OccurrenceRow[]>();

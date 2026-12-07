@@ -1,3 +1,4 @@
+import type { ClassroomFormat } from "../call/classroomFormats.ts";
 import {
   createApi,
   fetchBaseQuery,
@@ -8,7 +9,7 @@ import {
 import type { RootState } from "./index.ts";
 import { API_URL, apiErrorMessage } from "./authApi.ts";
 import type { StoredAttendanceReport } from "../call/protocol.ts";
-import { refreshAccessToken } from "./refreshToken.ts";
+import { currentAccessToken, refreshAccessToken } from "./refreshToken.ts";
 
 export { apiErrorMessage };
 
@@ -28,6 +29,7 @@ export interface MeetingOccurrence {
 export interface Meeting {
   code: string;
   title: string;
+  format?: ClassroomFormat;
   description: string | null;
   ownerId: string;
   ownerName: string;
@@ -52,6 +54,7 @@ export interface Meeting {
 
 export interface CreateMeetingInput {
   title: string;
+  format?: ClassroomFormat;
   description?: string;
   type?: "instant" | "scheduled";
   startAt?: string;
@@ -65,6 +68,7 @@ export interface CreateMeetingInput {
 
 export interface UpdateMeetingInput {
   title?: string;
+  format?: ClassroomFormat;
   description?: string | null;
   startAt?: string;
   endAt?: string | null;
@@ -92,10 +96,11 @@ const baseQuery = fetchBaseQuery({
  */
 const baseQueryWithReauth: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
   async (args, api, extraOptions) => {
+    const initialToken = currentAccessToken(api);
     let result = await baseQuery(args, api, extraOptions);
-    if (result.error && result.error.status === 401) {
+    if (result.error?.status === 401 && initialToken === currentAccessToken(api)) {
       const token = await refreshAccessToken(api);
-      if (token) result = await baseQuery(args, api, extraOptions);
+      if (token && token === currentAccessToken(api)) result = await baseQuery(args, api, extraOptions);
     }
     return result;
   };
@@ -150,7 +155,7 @@ export const meetingsApi = createApi({
      * server; 404 when no report was stored yet. Fetched lazily from
      * the Meetings page when a teacher opens a meeting's attendance.
      */
-    getAttendance: b.query<{ report: StoredAttendanceReport }, string>({
+    getAttendance: b.query<{ report: StoredAttendanceReport; reports?: StoredAttendanceReport[] }, string>({
       query: (code) => `/${encodeURIComponent(code)}/attendance`,
       providesTags: ["Meetings"],
     }),
@@ -160,6 +165,7 @@ export const meetingsApi = createApi({
 export const {
   useGetMeetingsQuery,
   useGetMeetingQuery,
+  useLazyGetMeetingQuery,
   useCreateMeetingMutation,
   useUpdateMeetingMutation,
   useCancelMeetingMutation,

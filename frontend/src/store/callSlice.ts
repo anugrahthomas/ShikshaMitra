@@ -1,3 +1,6 @@
+import type { CameraEffect } from "../call/cameraEffects.ts";
+import type { ClassroomFormat } from "../call/classroomFormats.ts";
+import type { ClassroomQuestion } from "../call/questions.ts";
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
   BreakoutSession,
@@ -129,6 +132,7 @@ interface CallState {
   activityNotice: string | null;
   micOn: boolean;
   camOn: boolean;
+  cameraEffect: CameraEffect;
   /** chosen capture / output device ids (see src/call/devices.ts);
    *  undefined until the first device is acquired or picked */
   micDeviceId?: string;
@@ -194,6 +198,11 @@ interface CallState {
    *  flag is off, a student is blocked from that action (reactions
    *  or poll voting); moderators are never blocked. */
   participation: ParticipationState;
+  questions: Record<string, ClassroomQuestion>;
+  questionVotes: Record<string, boolean>;
+  questionsOpen: boolean;
+  format: ClassroomFormat;
+  presenterIds: string[];
   /** Quality analytics (Module 6): latest 5s sample per peer.
    *  `own` is this client's outbound sample; `peers` holds one
    *  inbound sample per remote peer, keyed by socketId. Only the
@@ -240,6 +249,7 @@ const initialState: CallState = {
   activityNotice: null,
   micOn: true,
   camOn: true,
+  cameraEffect: "none",
   micDeviceId: undefined,
   cameraDeviceId: undefined,
   audioOutputDeviceId: undefined,
@@ -275,6 +285,11 @@ const initialState: CallState = {
   pollsOpen: false,
   myVotes: {},
   participation: { reactionsEnabled: true, pollVotingEnabled: true },
+  questions: {},
+  questionVotes: {},
+  questionsOpen: false,
+  format: "interactive",
+  presenterIds: [],
   qualityOwn: undefined,
   qualityPeers: {},
   qualityOpen: false,
@@ -352,14 +367,15 @@ const callSlice = createSlice({
         name,
         avatarUrl,
         role: role ?? "student",
-        camMuted: false,
-        audioMuted: false,
+        camMuted: true,
+        audioMuted: true,
         speaking: false,
         handRaised: false,
       });
     },
     peerLeft(state, action: PayloadAction<{ socketId: string }>) {
       state.peers = state.peers.filter((p) => p.socketId !== action.payload.socketId);
+      state.presenterIds = state.presenterIds.filter((id) => id !== action.payload.socketId);
       // A pin on the departed peer clears here, so the view falls
       // back to the active speaker and the stored pin cannot go
       // stale; their local mute leaves with them.
@@ -405,6 +421,37 @@ const callSlice = createSlice({
         ? (action.payload.waitingReason ?? "admission")
         : null;
     },
+    cameraEffectChanged(state, action: PayloadAction<CameraEffect>) {
+      state.cameraEffect = action.payload;
+    },
+    presentersLoaded(state, action: PayloadAction<string[]>) {
+      state.presenterIds = action.payload;
+    },
+    presenterChanged(state, action: PayloadAction<{ socketId: string; enabled: boolean }>) {
+      const { socketId, enabled } = action.payload;
+      state.presenterIds = state.presenterIds.filter((id) => id !== socketId);
+      if (enabled) state.presenterIds.push(socketId);
+    },
+    classroomFormatChanged(state, action: PayloadAction<ClassroomFormat>) {
+      state.format = action.payload;
+    },
+    questionPanelChanged(state, action: PayloadAction<boolean>) {
+      state.questionsOpen = action.payload;
+    },
+    questionsLoaded(state, action: PayloadAction<{ questions: ClassroomQuestion[]; votedIds: string[] }>) {
+      state.questions = Object.fromEntries(action.payload.questions.map((question) => [question.id, question]));
+      state.questionVotes = Object.fromEntries(action.payload.votedIds.map((id) => [id, true]));
+    },
+    questionUpdated(state, action: PayloadAction<ClassroomQuestion>) {
+      state.questions[action.payload.id] = action.payload;
+    },
+    questionRemoved(state, action: PayloadAction<string>) {
+      delete state.questions[action.payload];
+      delete state.questionVotes[action.payload];
+    },
+    questionVoted(state, action: PayloadAction<{ id: string; selected: boolean }>) {
+      state.questionVotes[action.payload.id] = action.payload.selected;
+    },
     peopleOpenChanged(state, action: PayloadAction<{ open: boolean }>) {
       state.peopleOpen = action.payload.open;
     },
@@ -444,7 +491,7 @@ const callSlice = createSlice({
       const peer = findPeer(state, action.payload.socketId);
       if (peer && peer.camProducerId === action.payload.producerId) {
         peer.camProducerId = undefined;
-        peer.camMuted = false;
+        peer.camMuted = true;
       }
     },
     peerScreenStarted(
@@ -484,6 +531,7 @@ const callSlice = createSlice({
       const peer = findPeer(state, action.payload.socketId);
       if (peer && peer.audioProducerId === action.payload.producerId) {
         peer.audioProducerId = undefined;
+        peer.audioMuted = true;
       }
     },
 
@@ -971,6 +1019,15 @@ export const {
   waitingListSet,
   waitingStatusChanged,
   peopleOpenChanged,
+  questionPanelChanged,
+  classroomFormatChanged,
+  presentersLoaded,
+  presenterChanged,
+  cameraEffectChanged,
+  questionsLoaded,
+  questionUpdated,
+  questionRemoved,
+  questionVoted,
   meetingNoticeSet,
   muteAllNoticeSet,
   activityNoticeSet,

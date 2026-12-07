@@ -90,7 +90,7 @@ async function completeOAuthLogin(
 // ---------------------------------------------------------------------------
 router.get("/oauth/google", strictLimiter(), (_req, res) => {
   if (!googleEnabled()) {
-    res.status(503).json({ error: "google oauth not configured" });
+    res.redirect(302, config.frontendUrl + "/login?error=oauth_unavailable");
     return;
   }
   res.redirect(302, buildGoogleAuthUrl(createOAuthState()));
@@ -99,12 +99,16 @@ router.get("/oauth/google", strictLimiter(), (_req, res) => {
 router.get("/oauth/google/callback", strictLimiter(), async (req, res) => {
   try {
     if (!googleEnabled()) {
-      res.status(503).json({ error: "google oauth not configured" });
+      res.redirect(302, config.frontendUrl + "/login?error=oauth_unavailable");
       return;
     }
     const { code, state } = req.query;
-    if (typeof code !== "string" || typeof state !== "string" || !consumeOAuthState(state)) {
-      res.status(400).json({ error: "invalid oauth state" });
+    if (typeof state !== "string" || !consumeOAuthState(state)) {
+      res.redirect(302, config.frontendUrl + "/login?error=oauth_expired");
+      return;
+    }
+    if (typeof code !== "string" || !code) {
+      res.redirect(302, config.frontendUrl + (req.query.error === "access_denied" ? "/login?error=oauth_cancelled" : "/login?error=oauth_failed"));
       return;
     }
     const profile = await exchangeGoogleCode(code);
@@ -129,7 +133,7 @@ router.get("/oauth/google/callback", strictLimiter(), async (req, res) => {
 // ---------------------------------------------------------------------------
 router.get("/oauth/github", strictLimiter(), (_req, res) => {
   if (!githubEnabled()) {
-    res.status(503).json({ error: "github oauth not configured" });
+    res.redirect(302, config.frontendUrl + "/login?error=oauth_unavailable");
     return;
   }
   res.redirect(302, buildGithubAuthUrl(createOAuthState()));
@@ -138,12 +142,16 @@ router.get("/oauth/github", strictLimiter(), (_req, res) => {
 router.get("/oauth/github/callback", strictLimiter(), async (req, res) => {
   try {
     if (!githubEnabled()) {
-      res.status(503).json({ error: "github oauth not configured" });
+      res.redirect(302, config.frontendUrl + "/login?error=oauth_unavailable");
       return;
     }
     const { code, state } = req.query;
-    if (typeof code !== "string" || typeof state !== "string" || !consumeOAuthState(state)) {
-      res.status(400).json({ error: "invalid oauth state" });
+    if (typeof state !== "string" || !consumeOAuthState(state)) {
+      res.redirect(302, config.frontendUrl + "/login?error=oauth_expired");
+      return;
+    }
+    if (typeof code !== "string" || !code) {
+      res.redirect(302, config.frontendUrl + (req.query.error === "access_denied" ? "/login?error=oauth_cancelled" : "/login?error=oauth_failed"));
       return;
     }
     const { profile, email } = await exchangeGithubCode(code);

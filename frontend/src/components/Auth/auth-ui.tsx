@@ -1,9 +1,10 @@
 import { motion } from "motion/react";
 import { FaGithub } from "react-icons/fa";
 import type { InputHTMLAttributes, ReactNode } from "react";
+import EntryLayout from "../UI/EntryLayout.tsx";
 import { API_URL } from "../../store/authApi.ts";
 
-/** Glassy page shell + card, matching the Controls bar aesthetic. */
+/** Shared layout for sign-in and account recovery. */
 export function AuthShell({
   title,
   subtitle,
@@ -14,31 +15,32 @@ export function AuthShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-12">
+    <EntryLayout>
       <motion.div
         initial={{ opacity: 0, y: 16, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.3 }}
-        className="w-full max-w-md rounded-3xl border border-white/10 bg-white/10 p-8 shadow-2xl backdrop-blur-xl"
+        className="ui-card w-full max-w-md p-5 sm:p-8"
       >
-        <h1 className="font-display text-3xl font-bold text-white">{title}</h1>
-        {subtitle && <p className="mt-1.5 text-sm text-zinc-400">{subtitle}</p>}
+        <h1 className="font-display text-3xl font-extrabold tracking-tight text-ink">{title}</h1>
+        {subtitle && <p className="mt-1.5 text-sm text-muted">{subtitle}</p>}
         <div className="mt-6">{children}</div>
       </motion.div>
-    </div>
+    </EntryLayout>
   );
 }
 
 export function Field({
   label,
+  className,
   ...props
 }: { label: string } & InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-semibold text-zinc-300">{label}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-secondary">{label}</span>
       <input
         {...props}
-        className="w-full rounded-full border border-white/10 bg-black/40 px-5 py-3 text-sm text-white placeholder:text-zinc-500 transition focus:border-white/30 focus:outline-none"
+        className={className ? `ui-field ${className}` : "ui-field"}
       />
     </label>
   );
@@ -55,7 +57,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={loading}
-      className="w-full rounded-full bg-white py-3 text-sm font-bold text-zinc-950 transition hover:bg-zinc-200 disabled:opacity-50"
+      className="ui-button ui-button-primary w-full"
     >
       {loading ? "Please wait…" : children}
     </button>
@@ -65,7 +67,7 @@ export function SubmitButton({
 export function FormError({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-red-300">
+    <div role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm text-danger">
       {message}
     </div>
   );
@@ -74,7 +76,7 @@ export function FormError({ message }: { message: string | null }) {
 export function FormNote({ message }: { message: string | null }) {
   if (!message) return null;
   return (
-    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+    <div role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-accent-text">
       {message}
     </div>
   );
@@ -103,18 +105,20 @@ function GoogleIcon() {
   );
 }
 
-export function OAuthButtons({ label }: { label: string }) {
+export function OAuthButtons({ label, onStart }: { label: string; onStart?: () => void }) {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid gap-2 min-[380px]:grid-cols-2">
       <a
         href={`${API_URL}/api/auth/oauth/google`}
-        className="flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/10 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+        onClick={onStart}
+        className="ui-button ui-button-secondary px-2"
       >
         <GoogleIcon /> {label} with Google
       </a>
       <a
         href={`${API_URL}/api/auth/oauth/github`}
-        className="flex items-center justify-center gap-2 rounded-full border border-white/10 bg-white/10 py-3 text-sm font-semibold text-white transition hover:bg-white/20"
+        onClick={onStart}
+        className="ui-button ui-button-secondary px-2"
       >
         <FaGithub className="h-4 w-4" /> {label} with GitHub
       </a>
@@ -124,10 +128,10 @@ export function OAuthButtons({ label }: { label: string }) {
 
 export function Divider() {
   return (
-    <div className="flex items-center gap-3 text-xs text-zinc-500">
-      <span className="h-px flex-1 bg-white/10" />
+    <div className="flex items-center gap-3 text-xs text-muted">
+      <span className="h-px flex-1 bg-soft" />
       or
-      <span className="h-px flex-1 bg-white/10" />
+      <span className="h-px flex-1 bg-soft" />
     </div>
   );
 }

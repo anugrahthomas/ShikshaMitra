@@ -18,7 +18,7 @@ export default function ReactionOverlay() {
   const reactions = useSelector((s: RootState) => s.call.reactions);
   if (reactions.length === 0) return null;
   return (
-    <div className="pointer-events-none absolute bottom-32 right-4 z-20 flex h-56 flex-col items-end justify-end gap-2">
+    <div className="pointer-events-none absolute bottom-32 left-6 z-20 flex h-56 flex-col items-start justify-end gap-2">
       <AnimatePresence>
         {reactions.map((r) => (
           <motion.div
@@ -31,7 +31,7 @@ export default function ReactionOverlay() {
             className="flex flex-col items-center"
           >
             <span className="text-4xl drop-shadow-lg">{r.emoji}</span>
-            <span className="mt-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-white">
+            <span className="mt-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-semibold text-ink">
               {r.mine ? "You" : r.name}
             </span>
           </motion.div>

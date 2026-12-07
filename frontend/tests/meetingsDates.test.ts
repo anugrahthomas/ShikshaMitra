@@ -3,6 +3,7 @@ import {
   dayKey,
   flattenOccurrences,
   groupByDay,
+  isUpcomingClass,
   monthGrid,
   toInputValue,
 } from "../src/meetings/dates.ts";
@@ -77,6 +78,26 @@ describe("flattenOccurrences + groupByDay", () => {
 
   test("a meeting without occurrences contributes nothing", () => {
     expect(flattenOccurrences([meeting({ occurrences: [] })])).toHaveLength(0);
+  });
+});
+
+describe("isUpcomingClass", () => {
+  const inProgress = Date.parse("2026-11-24T10:30:00.000Z");
+
+  test("keeps scheduled classes joinable in the agenda until they end", () => {
+    const [row] = flattenOccurrences([meeting()]);
+    expect(isUpcomingClass(row, inProgress)).toBe(true);
+    expect(isUpcomingClass(row, Date.parse("2026-11-24T11:00:00.000Z"))).toBe(false);
+  });
+
+  test("excludes cancelled classes and treats unscheduled end times as open history entries", () => {
+    const [cancelled, openEnded] = flattenOccurrences([
+      meeting({ status: "cancelled" }),
+      meeting({ occurrences: [{ index: 0, startAt: "2026-11-24T10:00:00.000Z", endAt: null }] }),
+    ]);
+    expect(isUpcomingClass(cancelled, inProgress)).toBe(false);
+    expect(isUpcomingClass(openEnded, inProgress)).toBe(false);
+    expect(isUpcomingClass(openEnded, Date.parse("2026-11-24T09:59:00.000Z"))).toBe(true);
   });
 });
 

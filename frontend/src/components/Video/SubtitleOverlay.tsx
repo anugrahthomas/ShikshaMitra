@@ -9,8 +9,7 @@ import type { AppDispatch, RootState } from "../../store/index.ts";
  *
  * Same self-removal pattern as ReactionOverlay: each subtitle fades out
  * after ~8s and then removes itself from Redux. Original above, translated
- * below, each with its language label, speaker name on top. Anchored above
- * the Controls bar (bottom-32) so it stays on the black video area.
+ * below, each with its language label, speaker name on top. Anchored within the stage, above the separate controls bar.
  */
 export default function SubtitleOverlay() {
   const dispatch = useDispatch<AppDispatch>();
@@ -18,7 +17,7 @@ export default function SubtitleOverlay() {
   const subtitlesOn = useSelector((s: RootState) => s.call.subtitlesOn);
   if (!subtitlesOn || subtitles.length === 0) return null;
   return (
-    <div className="pointer-events-none absolute bottom-32 left-1/2 z-20 w-full max-w-2xl -translate-x-1/2 px-4">
+    <div className="pointer-events-none absolute bottom-3 left-1/2 z-20 w-full max-w-2xl -translate-x-1/2 px-4">
       <div className="flex flex-col items-center gap-2">
         <AnimatePresence>
           {subtitles.map((s) => {
@@ -37,17 +36,17 @@ export default function SubtitleOverlay() {
                 onAnimationComplete={() => dispatch(subtitleRemoved({ id: s.id }))}
                 className="w-fit max-w-full rounded-2xl bg-black/70 px-4 py-2 text-center backdrop-blur-xs"
               >
-                <div className="text-[11px] font-semibold text-zinc-400">
+                <div className="text-[11px] font-semibold text-muted">
                   {s.mine ? "You" : s.name}
                 </div>
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                   {sourceName}
                 </div>
-                <div className="text-sm text-zinc-300">{s.original}</div>
-                <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                <div className="text-sm text-secondary">{s.original}</div>
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">
                   {targetName}
                 </div>
-                <div className="text-base font-semibold text-white">{s.translated}</div>
+                <div className="text-base font-semibold text-ink">{s.translated}</div>
               </motion.div>
             );
           })}

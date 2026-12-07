@@ -23,22 +23,22 @@ export default function LayoutMenu({
   onClose,
 }: LayoutMenuProps) {
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/70 shadow-2xl backdrop-blur-xl">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-2xl backdrop-blur-xl">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
           <LayoutGrid className="h-4 w-4" /> Layout
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close layout menu"
-          className="rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
       <div className="slim-scroll flex-1 space-y-2 overflow-y-auto px-4 py-3">
-        <p className="px-1 pb-1 text-xs text-zinc-400">
+        <p className="px-1 pb-1 text-xs text-muted">
           How participants appear on your screen. Your choice is local — everyone else keeps their
           own layout.
         </p>
@@ -48,12 +48,12 @@ export default function LayoutMenu({
           desc="Everyone in a grid"
           onClick={() => onSelectLayout("gallery")}
         >
-          <LayoutGrid className="h-5 w-5 text-zinc-300" />
+          <LayoutGrid className="h-5 w-5 text-secondary" />
         </LayoutRow>
         <div
           className={cn(
-            "rounded-2xl border p-3",
-            layout === "speaker" ? "border-sky-500/50 bg-sky-500/10" : "border-white/10 bg-white/5",
+ "rounded-2xl border p-3",
+            layout === "speaker" ? "border-sky-500/50 bg-sky-500/10" : "border-line bg-soft",
           )}
         >
           <button
@@ -61,23 +61,23 @@ export default function LayoutMenu({
             onClick={() => onSelectLayout("speaker", speakerStrip)}
             className="flex w-full items-center gap-3 text-left"
           >
-            <User className="h-5 w-5 shrink-0 text-zinc-300" />
+            <User className="h-5 w-5 shrink-0 text-secondary" />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-white">Speaker view</span>
-              <span className="block text-xs text-zinc-400">One large speaker, rest in a strip</span>
+              <span className="block text-sm font-bold text-ink">Speaker view</span>
+              <span className="block text-xs text-muted">One large speaker, rest in a strip</span>
             </span>
-            {layout === "speaker" && <Check className="h-4 w-4 shrink-0 text-emerald-400" />}
+            {layout === "speaker" && <Check className="h-4 w-4 shrink-0 text-accent-text" />}
           </button>
-          <div className="mt-2 flex gap-1 rounded-full bg-black/30 p-1">
+          <div className="mt-2 flex gap-1 rounded-full bg-soft p-1">
             <button
               type="button"
               onClick={() => onSelectLayout("speaker", "right")}
               aria-pressed={layout === "speaker" && speakerStrip === "right"}
               className={cn(
-                "flex-1 rounded-full px-3 py-1.5 text-xs font-bold",
+ "flex-1 rounded-full px-3 py-1.5 text-xs font-bold",
                 layout === "speaker" && speakerStrip === "right"
-                  ? "bg-sky-600 text-white"
-                  : "text-zinc-400 hover:text-white",
+                  ? "bg-sky-600 text-ink"
+                  : "text-muted hover:text-ink",
               )}
             >
               Side
@@ -87,10 +87,10 @@ export default function LayoutMenu({
               onClick={() => onSelectLayout("speaker", "bottom")}
               aria-pressed={layout === "speaker" && speakerStrip === "bottom"}
               className={cn(
-                "flex-1 rounded-full px-3 py-1.5 text-xs font-bold",
+ "flex-1 rounded-full px-3 py-1.5 text-xs font-bold",
                 layout === "speaker" && speakerStrip === "bottom"
-                  ? "bg-sky-600 text-white"
-                  : "text-zinc-400 hover:text-white",
+                  ? "bg-sky-600 text-ink"
+                  : "text-muted hover:text-ink",
               )}
             >
               Bottom
@@ -103,7 +103,7 @@ export default function LayoutMenu({
           desc="One speaker on screen, the rest as names only"
           onClick={() => onSelectLayout("list")}
         >
-          <List className="h-5 w-5 text-zinc-300" />
+          <List className="h-5 w-5 text-secondary" />
         </LayoutRow>
       </div>
     </aside>
@@ -129,16 +129,16 @@ function LayoutRow({
       type="button"
       onClick={onClick}
       className={cn(
-        "flex w-full items-center gap-3 rounded-2xl border p-3 text-left",
-        active ? "border-sky-500/50 bg-sky-500/10" : "border-white/10 bg-white/5 hover:bg-white/10",
+ "flex w-full items-center gap-3 rounded-2xl border p-3 text-left",
+        active ? "border-sky-500/50 bg-sky-500/10" : "border-line bg-soft hover:bg-soft",
       )}
     >
       <span className="shrink-0">{children}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-white">{title}</span>
-        <span className="block text-xs text-zinc-400">{desc}</span>
+        <span className="block text-sm font-bold text-ink">{title}</span>
+        <span className="block text-xs text-muted">{desc}</span>
       </span>
-      {active && <Check className="h-4 w-4 shrink-0 text-emerald-400" />}
+      {active && <Check className="h-4 w-4 shrink-0 text-accent-text" />}
     </button>
   );
 }

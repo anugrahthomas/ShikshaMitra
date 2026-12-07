@@ -38,6 +38,10 @@ const authSlice = createSlice({
         state.accessToken = payload.accessToken;
         state.user = payload.user;
       })
+      .addMatcher(authApi.endpoints.completeOAuth.matchFulfilled, (state, { payload }) => {
+        state.accessToken = payload.accessToken;
+        state.user = payload.user;
+      })
       .addMatcher(authApi.endpoints.signup.matchFulfilled, (state, { payload }) => {
         state.accessToken = payload.accessToken;
         state.user = payload.user;

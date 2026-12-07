@@ -1,6 +1,8 @@
 import path from "node:path";
+import { mkdir, readFile, readdir, rename, stat, writeFile } from "node:fs/promises";
 import type { Express, Request, Response } from "express";
 import type { Server as SocketServer } from "socket.io";
+import { signPlaybackTicket, validPlaybackTicket } from "./playbackTicket.js";
 import { config } from "../config.js";
 import { verifyAccessToken } from "../auth.js";
 import { logger } from "../logger.js";
@@ -92,12 +94,46 @@ export function recordingViewOf(record: RecordingRecord): RecordingView {
     cloudProvider: record.cloudProvider,
     cloudStatus: record.cloudStatus,
     cloudLocation: record.cloudLocation,
-    url: RECORDINGS_URL_PREFIX + "/" + record.roomId + "/" + record.id,
+    url: RECORDINGS_URL_PREFIX + "/" + encodeURIComponent(record.roomId) + "/" + encodeURIComponent(record.id),
   };
 }
 
 /** The recording registry — module-level, like the chat-file registry. */
 const recordings = new Map<string, RecordingRecord>();
+
+const metadataDirectory = () => path.resolve(config.recordingsDir, ".index");
+
+async function persistRecordingMetadata(record: RecordingRecord): Promise<void> {
+  const directory = metadataDirectory();
+  const destination = path.join(directory, record.id + ".json");
+  const temp = destination + ".tmp";
+  try {
+    await mkdir(directory, { recursive: true });
+    await writeFile(temp, JSON.stringify(record), { mode: 0o600 });
+    await rename(temp, destination);
+  } catch (failure) {
+    logger.warn("Could not persist recording metadata: " + (failure instanceof Error ? failure.message : String(failure)));
+  }
+}
+
+export async function restoreRecordingMetadata(): Promise<void> {
+  const directory = metadataDirectory();
+  const files = await readdir(directory).catch(() => [] as string[]);
+  for (const file of files) {
+    const id = file.endsWith(".json") ? file.slice(0, -5) : "";
+    if (!isSafeRecordingId(id)) continue;
+    try {
+      const record = JSON.parse(await readFile(path.join(directory, file), "utf8")) as RecordingRecord;
+      if (record.id !== id || typeof record.roomId !== "string" || !Array.isArray(record.participantUserIds) ||
+        typeof record.fileName !== "string" || !record.fileName.endsWith(".mp4") || path.basename(record.fileName) !== record.fileName) continue;
+      const storedPath = path.resolve(config.recordingsDir, record.fileName);
+      if (!(await stat(storedPath)).isFile()) continue;
+      recordings.set(id, { ...record, storedPath });
+    } catch {
+      // An incomplete recording or index entry is skipped.
+    }
+  }
+}
 
 /**
  * Register a finalized recording and, when a cloud provider is
@@ -123,6 +159,7 @@ export async function registerRecording(
     cloudStatus: provider.name === "local" ? "local-only" : "unconfigured",
   };
   recordings.set(record.id, record);
+  await persistRecordingMetadata(record);
   if (provider.name !== "local") {
     if (!provider.isConfigured()) {
       logger.info(
@@ -144,6 +181,7 @@ export async function registerRecording(
       }
     }
   }
+  if (provider.name !== "local") await persistRecordingMetadata(record);
   logger.info("recording registered: " + record.fileName + " (" + record.size + " bytes, " + record.cloudStatus + ")");
   return record;
 }
@@ -206,7 +244,43 @@ export function attachRecordings(
       res.status(403).json({ error: "not in that room" });
       return;
     }
-    res.json({ ok: true, recordings: records.map(recordingViewOf) });
+    const visible = records.filter((record) => requesterWasInRoom(req, roomId, room, [record]));
+    res.json({ ok: true, recordings: visible.map(recordingViewOf) });
+  });
+
+  app.post("/recordings/:roomId/:id/playback-ticket", (req, res) => {
+    const { roomId, id } = req.params;
+    const record = recordings.get(id);
+    if (!record || record.roomId !== roomId) {
+      res.status(404).json({ error: "recording not found" });
+      return;
+    }
+    if (!req.headers.authorization?.startsWith("Bearer ") || !requesterWasInRoom(req, roomId, undefined, [record])) {
+      res.status(403).json({ error: "recording access denied" });
+      return;
+    }
+    const ticket = signPlaybackTicket(roomId, id);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.json({ path: `${recordingViewOf(record).url}/play?ticket=${encodeURIComponent(ticket)}` });
+  });
+
+  app.get("/recordings/:roomId/:id/play", (req, res) => {
+    const { roomId, id } = req.params;
+    const record = recordings.get(id);
+    if (!record || record.roomId !== roomId) {
+      res.status(404).json({ error: "recording not found" });
+      return;
+    }
+    const ticket = req.query.ticket;
+    if (typeof ticket !== "string" || !validPlaybackTicket(ticket, roomId, id)) {
+      res.status(403).json({ error: "recording playback expired or unauthorized" });
+      return;
+    }
+    res.setHeader("Content-Type", "video/mp4");
+    res.setHeader("Cache-Control", "private, no-store");
+    res.sendFile(path.resolve(record.storedPath), (err) => {
+      if (err && !res.headersSent) res.sendStatus("status" in err && typeof err.status === "number" ? err.status : 404);
+    });
   });
 
   app.get("/recordings/:roomId/:id", (req: Request, res: Response) => {

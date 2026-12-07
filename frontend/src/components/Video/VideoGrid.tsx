@@ -80,27 +80,27 @@ export default function VideoGrid({
             {rows.map((row) => (
               <div
                 key={row.pinId}
-                className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-2"
+                className="flex items-center gap-3 rounded-2xl border border-line bg-soft px-3 py-2"
               >
                 {row.avatarUrl ? (
                   <img
                     src={row.avatarUrl}
                     alt={row.name}
-                    className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/20"
+                    className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-line"
                   />
                 ) : (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-zinc-200">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-hover text-xs font-bold text-ink">
                     {initials(row.name)}
                   </span>
                 )}
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                   {row.name}
                   {row.local && " (you)"}
                 </span>
                 {row.sharing && (
                   <span
                     title={row.name + " is sharing their screen"}
-                    className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-white"
+                    className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-ink"
                   >
                     <MonitorUp className="h-3 w-3" /> Sharing
                   </span>
@@ -120,7 +120,7 @@ export default function VideoGrid({
                   </span>
                 )}
                 {row.audioMuted && (
-                  <span title="Muted" className="shrink-0 rounded-full bg-red-500/90 p-1 text-white">
+                  <span title="Muted" className="shrink-0 rounded-full bg-red-500/90 p-1 text-ink">
                     <MicOff className="h-3.5 w-3.5" />
                   </span>
                 )}

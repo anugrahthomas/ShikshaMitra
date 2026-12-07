@@ -1,3 +1,5 @@
+import { allowedClassroomMedia, usesPresenterStage, WEBINAR_PRESENTER_LIMIT, type ClassroomFormat } from "../signaling/classroomFormats.js";
+import { QuestionBoard } from "../signaling/questions.js";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { types as ms } from "mediasoup";
@@ -52,7 +54,7 @@ import {
   type WaitingReason,
 } from "../signaling/waiting.js";
 
-const MEDIA_CODECS: ms.RtpCodecCapability[] = [
+const MEDIA_CODECS: ms.RouterRtpCodecCapability[] = [
   {
     kind: "audio",
     mimeType: "audio/opus",
@@ -216,7 +218,7 @@ export class Room {
   readonly router: ms.Router;
   private io: SocketServer;
   private peers = new Map<string, Peer>();
-  private audioObserver: ms.AudioLevelObserver;
+  private audioObserver!: ms.AudioLevelObserver;
   /** Meeting lock: when true, no new peer may join. */
   private locked = false;
   /** Server-side recording (Module 6): at most one per room. The
@@ -286,6 +288,7 @@ export class Room {
    *  last 50 (oldest dropped). Text and file messages share the
    *  shape; a late joiner receives them in the join ack. History
    *  dies with the room — there is no persistence. */
+  readonly questions = new QuestionBoard();
   private chatHistory: ChatMessage[] = [];
   /** Waiting room: peers parked here until a host/co-host admits them.
    *  Waiting peers are NOT in `peers` — they have no transports or
@@ -400,6 +403,62 @@ export class Room {
       this.attendanceRows.push({ socketId, name, userId, joinedAt: Date.now() });
       logger.info(`room ${this.id}: peer joined ${name} (${socketId}) as ${role}`);
     }
+  }
+
+  private classroomFormat?: ClassroomFormat;
+  private readonly presenters = new Set<string>();
+
+  presenterIds(): string[] {
+    return [...this.presenters];
+  }
+
+  clearPresenterGrant(socketId: string): boolean {
+    return this.presenters.delete(socketId);
+  }
+
+  countPresenters(): number {
+    return this.getPeerList().filter(({ socketId, role }) => role === "host" || role === "co-host" || this.presenters.has(socketId)).length;
+  }
+
+  setPresenterPermission(socketId: string, enabled: boolean): void {
+    const role = this.getPeerRole(socketId);
+    if (!usesPresenterStage(this.getClassroomFormat()) || !role || role === "host" || role === "co-host") {
+      throw new Error("Choose an audience member in a staged class.");
+    }
+    if (enabled && !this.presenters.has(socketId) && this.countPresenters() >= WEBINAR_PRESENTER_LIMIT) {
+      throw new Error("This class has reached its presenter limit.");
+    }
+    if (enabled) this.presenters.add(socketId);
+    else this.presenters.delete(socketId);
+    this.enforcePublishingPermissions(socketId);
+  }
+
+  useClassroomFormat(format: ClassroomFormat): void {
+    this.classroomFormat ??= format;
+  }
+
+  getClassroomFormat(): ClassroomFormat {
+    return this.classroomFormat ?? "interactive";
+  }
+
+  mayPublish(socketId: string, kind: "audio" | "video"): boolean {
+    const role = this.getPeerRole(socketId);
+    return !!role && allowedClassroomMedia(this.getClassroomFormat(), role, kind, this.presenters.has(socketId));
+  }
+
+  enforcePublishingPermissions(socketId: string): void {
+    const peer = this.peers.get(socketId);
+    if (!peer) return;
+    for (const [id, { producer }] of peer.producers) {
+      if (!this.mayPublish(socketId, producer.kind)) {
+        producer.close();
+        this.removeProducer(socketId, id);
+      }
+    }
+  }
+
+  getPeerName(socketId: string): string | undefined {
+    return this.peers.get(socketId)?.name;
   }
 
   getPeerRole(socketId: string): ClassroomRole | undefined {
@@ -1263,9 +1322,15 @@ export class Room {
     appData?: Record<string, unknown>,
   ): Promise<ms.Producer> {
     const peer = this.peerOf(socketId);
+    if (!this.mayPublish(socketId, kind)) throw new Error("Classroom format blocks this media.");
+    if (usesPresenterStage(this.getClassroomFormat()) && peer.producers.size >= 3) throw new Error("Presenter media limit reached.");
     const transport = peer.transports.get(transportId);
     if (!transport) throw new Error("transport not found");
     const producer = await transport.produce({ kind, rtpParameters, appData });
+    if (!this.mayPublish(socketId, kind) || (usesPresenterStage(this.getClassroomFormat()) && peer.producers.size >= 3)) {
+      producer.close();
+      throw new Error("This track cannot be published in this classroom.");
+    }
     const source = typeof appData?.source === "string" ? appData.source : undefined;
     peer.producers.set(producer.id, { producer, transportId, source });
 
@@ -1304,6 +1369,9 @@ export class Room {
       peer.consumers.delete(consumer.id);
       this.io.to(socketId).emit("consumer-closed", { consumerId: consumer.id, producerId });
     });
+    if (usesPresenterStage(this.getClassroomFormat()) && !this.mayPublish(socketId, "video") && consumer.type === "simulcast") {
+      await consumer.setPreferredLayers({ spatialLayer: 0 }).catch(() => {});
+    }
     return consumer;
   }
 
@@ -1414,6 +1482,7 @@ export class Room {
       }
     }
     this.peers.delete(socketId);
+    this.presenters?.delete(socketId);
     this.parkedPeerIds.delete(socketId);
     // Whiteboard: a disconnected socket loses its undo / redo
     // stacks (their elements stay on the board). The optional
@@ -1535,7 +1604,7 @@ export class Room {
     }
     this.breakoutSession = rooms;
     this.breakoutEndsAt = endsAt;
-    return this.getBreakoutSession();
+    return { rooms: rooms.map((room) => ({ ...room, members: [...room.members] })), endsAt };
   }
 
   /** The client-facing view of the session, or null when none is active. A copy. */

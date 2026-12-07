@@ -23,22 +23,24 @@ const ROLE_OPTIONS: ClassroomRole[] = ["co-host", "teacher", "student"];
 function RoleLabel({ role }: { role: ClassroomRole }) {
   if (role === "host") {
     return (
-      <span className="inline-flex rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-amber-300">
+      <span className="inline-flex rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-bold text-warning">
         Host
       </span>
     );
   }
   if (role === "co-host") {
     return (
-      <span className="inline-flex rounded-full bg-sky-600/20 px-2 py-0.5 text-xs font-bold text-sky-300">
+      <span className="inline-flex rounded-full bg-sky-600/20 px-2 py-0.5 text-xs font-bold text-info">
         Co-host
       </span>
     );
   }
-  return <span className="text-xs text-zinc-400">{CLASSROOM_ROLE_LABELS[role]}</span>;
+  return <span className="text-xs text-muted">{CLASSROOM_ROLE_LABELS[role]}</span>;
 }
 
 export default function ParticipantList({
+  presenters,
+  onSetPresenter,
   peers,
   mySocketId,
   myName,
@@ -66,6 +68,8 @@ export default function ParticipantList({
   selfSharing,
 }: {
   peers: PeerState[];
+  presenters?: string[];
+  onSetPresenter?: (socketId: string, enabled: boolean) => Promise<void>;
   mySocketId: string;
   myName: string;
   myRole: ClassroomRole;
@@ -84,7 +88,7 @@ export default function ParticipantList({
   onAdmit: (socketId: string) => Promise<void>;
   onDeny: (socketId: string) => Promise<void>;
   /** admit every waiting peer at once (host/co-host only) */
-  onAdmitAll: () => Promise<void>;
+  onAdmitAll: () => Promise<unknown>;
   /** moderator only: lower one participant's raised hand */
   onLowerHand: (socketId: string) => Promise<void>;
   /** moderator only: mute one participant (server-side) */
@@ -105,7 +109,7 @@ export default function ParticipantList({
   const host = canManageRoles(myRole);
   const canAdmitAll = canAdmitAllWaitingRole(myRole);
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
@@ -126,39 +130,39 @@ export default function ParticipantList({
   const filtered = filterParticipants(others, query);
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/70 shadow-2xl backdrop-blur-xl">
-      <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+    <aside className="flex h-full w-80 shrink-0 flex-col overflow-hidden rounded-panel border border-line bg-surface shadow-2xl backdrop-blur-xl">
+      <header className="flex items-center justify-between border-b border-line px-4 py-3">
+        <h2 className="flex items-center gap-2 font-display text-lg font-bold text-ink">
           <Users className="h-4 w-4" /> People · {peers.length + 1}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close people"
-          className="rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+          className="rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
         >
           <X className="h-4 w-4" />
         </button>
       </header>
 
-      <div className="border-b border-white/10 px-4 py-3">
+      <div className="border-b border-line px-4 py-3">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search participants"
           aria-label="Search participants"
-          className="w-full rounded-xl border border-white/10 bg-zinc-800 px-3 py-2 text-sm text-white placeholder:text-zinc-500 focus:border-emerald-500 focus:outline-none"
+          className="w-full rounded-xl border border-line bg-soft px-3 py-2 text-sm text-ink placeholder:text-muted focus:border-accent focus-visible:outline-2"
         />
       </div>
 
       {moderator && (
-        <div className="flex flex-wrap gap-2 border-b border-white/10 px-4 py-3">
+        <div className="flex flex-wrap gap-2 border-b border-line px-4 py-3">
           <button
             type="button"
             disabled={busy}
             onClick={() => void run(onMuteAll)}
-            className="rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+            className="rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
           >
             Mute all
           </button>
@@ -166,7 +170,7 @@ export default function ParticipantList({
             type="button"
             disabled={busy}
             onClick={() => void run(() => onSetLock(!roomLocked))}
-            className="rounded-xl bg-zinc-800 px-3 py-2 text-xs font-bold text-white transition hover:bg-zinc-700 disabled:opacity-40"
+            className="rounded-xl bg-soft px-3 py-2 text-xs font-bold text-ink transition hover:bg-hover disabled:opacity-40"
           >
             {roomLocked ? "Unlock meeting" : "Lock meeting"}
           </button>
@@ -174,7 +178,7 @@ export default function ParticipantList({
             <button
               type="button"
               onClick={onEndMeeting}
-              className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-red-500"
+              className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-ink transition hover:bg-red-500"
             >
               End meeting
             </button>
@@ -182,8 +186,8 @@ export default function ParticipantList({
         </div>
       )}
       {moderator && waiting.length > 0 && (
-        <div className="border-b border-white/10 px-4 py-3">
-          <h3 className="text-xs font-bold uppercase tracking-wide text-zinc-400">
+        <div className="border-b border-line px-4 py-3">
+          <h3 className="text-xs font-bold uppercase tracking-wide text-muted">
             Waiting to join · {waiting.length}
           </h3>
           {canAdmitAll && (
@@ -191,7 +195,7 @@ export default function ParticipantList({
               type="button"
               disabled={busy}
               onClick={() => void run(onAdmitAll)}
-              className="mt-2 w-full rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+              className="mt-2 w-full rounded-xl bg-accent px-3 py-2 text-xs font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
             >
               Admit all ({waiting.length})
             </button>
@@ -199,14 +203,14 @@ export default function ParticipantList({
           <div className="mt-2 space-y-2">
             {waiting.map((w) => (
               <div key={w.socketId} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-ink">
                   {w.name}
                 </span>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => void run(() => onAdmit(w.socketId))}
-                  className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-40"
+                  className="rounded-lg bg-accent px-2.5 py-1.5 text-xs font-bold text-ink transition hover:bg-accent-hover disabled:opacity-40"
                 >
                   Admit
                 </button>
@@ -214,7 +218,7 @@ export default function ParticipantList({
                   type="button"
                   disabled={busy}
                   onClick={() => void run(() => onDeny(w.socketId))}
-                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+                  className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-danger hover:bg-red-500/10 disabled:opacity-40"
                 >
                   Deny
                 </button>
@@ -223,15 +227,15 @@ export default function ParticipantList({
           </div>
         </div>
       )}
-      {error && <p className="px-4 pt-2 text-xs text-red-400">{error}</p>}
+      {error && <p className="px-4 pt-2 text-xs text-danger">{error}</p>}
 
       <div className="slim-scroll flex-1 space-y-1 overflow-y-auto px-2 py-2">
         <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-xs font-bold text-white">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-ink">
             {myName.slice(0, 2).toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-white">{myName} (you)</span>
+            <span className="block truncate text-sm font-semibold text-ink">{myName} (you)</span>
             <span className="mt-0.5 block">
               <RoleLabel role={myRole} />
             </span>
@@ -239,7 +243,7 @@ export default function ParticipantList({
           {selfSharing && (
             <span
               title={myName + " is sharing their screen"}
-              className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-white"
+              className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-ink"
             >
               <MonitorUp className="h-3 w-3" /> Sharing
             </span>
@@ -252,29 +256,29 @@ export default function ParticipantList({
           )}
           {selfHandRaised && <Hand className="h-4 w-4 shrink-0 text-amber-400" />}
           {!selfCamOn && (
-            <span title="Camera off" className="shrink-0 text-zinc-500">
+            <span title="Camera off" className="shrink-0 text-muted">
               <VideoOff className="h-4 w-4" />
             </span>
           )}
-          {!selfMicOn && <MicOff className="h-4 w-4 shrink-0 text-zinc-500" />}
+          {!selfMicOn && <MicOff className="h-4 w-4 shrink-0 text-muted" />}
         </div>
         {trimmedQuery !== "" && filtered.length === 0 && (
-          <p className="px-4 py-3 text-sm text-zinc-400">
+          <p className="px-4 py-3 text-sm text-muted">
             No participants match &quot;{trimmedQuery}&quot;
           </p>
         )}
         {filtered.map((p) => (
-          <div key={p.socketId} className="rounded-xl px-2 py-2 hover:bg-white/5">
+          <div key={p.socketId} className="rounded-xl px-2 py-2 hover:bg-soft">
             <div className="flex items-center gap-3">
               {p.avatarUrl ? (
                 <img src={p.avatarUrl} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
               ) : (
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zinc-700 text-xs font-bold text-white">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-hover text-xs font-bold text-ink">
                   {p.name.slice(0, 2).toUpperCase()}
                 </span>
               )}
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-white">{p.name}</span>
+                <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
                 <span className="mt-0.5 block">
                   <RoleLabel role={p.role} />
                 </span>
@@ -282,7 +286,7 @@ export default function ParticipantList({
               {p.screenProducerId && (
                 <span
                   title={p.name + " is sharing their screen"}
-                  className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-white"
+                  className="flex shrink-0 items-center gap-1 rounded-lg bg-sky-600/90 px-2 py-0.5 text-xs font-bold text-ink"
                 >
                   <MonitorUp className="h-3 w-3" /> Sharing
                 </span>
@@ -299,26 +303,31 @@ export default function ParticipantList({
                 </span>
               )}
               {p.camMuted && (
-                <span title="Camera off" className="shrink-0 text-zinc-500">
+                <span title="Camera off" className="shrink-0 text-muted">
                   <VideoOff className="h-4 w-4" />
                 </span>
               )}
-              {p.audioMuted && <MicOff className="h-4 w-4 shrink-0 text-zinc-500" />}
+              {p.audioMuted && <MicOff className="h-4 w-4 shrink-0 text-muted" />}
               <button
                 type="button"
                 onClick={() => onOpenDirectMessage(p.socketId, p.name)}
                 aria-label={"Message " + p.name}
                 title={"Send a private message to " + p.name}
-                className="relative shrink-0 rounded-full p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white"
+                className="relative shrink-0 rounded-full p-1.5 text-muted transition hover:bg-soft hover:text-ink"
               >
                 <MessageCircle className="h-4 w-4" />
                 {(directUnread[p.socketId] ?? 0) > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-600 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-ink">
                     {(directUnread[p.socketId] ?? 0) > 99 ? "99+" : directUnread[p.socketId]}
                   </span>
                 )}
               </button>
             </div>
+            {presenters && onSetPresenter && p.role !== "host" && p.role !== "co-host" && (
+              <button type="button" disabled={busy} className="mt-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent-text hover:bg-soft" onClick={() => void run(() => onSetPresenter(p.socketId, !presenters.includes(p.socketId)))}>
+                {presenters.includes(p.socketId) ? "Return to audience" : "Invite to present"}
+              </button>
+            )}
             {moderator && (
               <div className="mt-2 flex flex-wrap items-center gap-2 pl-12">
                 {host && (
@@ -329,7 +338,7 @@ export default function ParticipantList({
                       void run(() => onSetRole(p.socketId, e.target.value as ClassroomRole))
                     }
                     title="Change role"
-                    className="cursor-pointer rounded-lg border border-white/10 bg-zinc-800 px-2 py-1.5 text-xs font-semibold text-white outline-none"
+                    className="cursor-pointer rounded-lg border border-line bg-soft px-2 py-1.5 text-xs font-semibold text-ink"
                   >
                     {ROLE_OPTIONS.map((r) => (
                       <option key={r} value={r} className="text-zinc-900">
@@ -343,7 +352,7 @@ export default function ParticipantList({
                     type="button"
                     disabled={busy}
                     onClick={() => void run(() => onRemove(p.socketId))}
-                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-danger hover:bg-red-500/10 disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -353,7 +362,7 @@ export default function ParticipantList({
                     type="button"
                     disabled={busy}
                     onClick={() => void run(() => onLowerHand(p.socketId))}
-                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 disabled:opacity-40"
+                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-warning hover:bg-amber-500/10 disabled:opacity-40"
                   >
                     Lower hand
                   </button>
@@ -363,12 +372,12 @@ export default function ParticipantList({
                     type="button"
                     disabled={busy}
                     onClick={() => void run(() => onMuteParticipant(p.socketId))}
-                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-soft disabled:opacity-40"
                   >
                     Mute
                   </button>
                 ) : (
-                  <span className="rounded-lg px-2 py-1.5 text-xs font-semibold text-zinc-500">
+                  <span className="rounded-lg px-2 py-1.5 text-xs font-semibold text-muted">
                     Muted
                   </span>
                 )}
@@ -377,12 +386,12 @@ export default function ParticipantList({
                     type="button"
                     disabled={busy}
                     onClick={() => void run(() => onDisableParticipantVideo(p.socketId))}
-                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-zinc-300 hover:bg-white/10 disabled:opacity-40"
+                    className="rounded-lg px-2 py-1.5 text-xs font-semibold text-secondary hover:bg-soft disabled:opacity-40"
                   >
                     Disable camera
                   </button>
                 ) : (
-                  <span className="rounded-lg px-2 py-1.5 text-xs font-semibold text-zinc-500">
+                  <span className="rounded-lg px-2 py-1.5 text-xs font-semibold text-muted">
                     Camera off
                   </span>
                 )}
