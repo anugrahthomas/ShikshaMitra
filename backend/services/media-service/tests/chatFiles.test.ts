@@ -4,6 +4,7 @@ import {
   collectRoomFiles,
   extFromChatMime,
   isAllowedChatFileMime,
+  isChatFileContentMatching,
   isSafeChatFileId,
   isValidChatFileSize,
   sanitizeFileName,
@@ -131,5 +132,87 @@ describe("collectRoomFiles", () => {
     const all = new Map([["a1", record("room-1", "a1")]]);
     expect(collectRoomFiles(all, "room-9")).toEqual([]);
     expect(collectRoomFiles(new Map(), "room-1")).toEqual([]);
+  });
+});
+
+describe("legacy Office formats", () => {
+  test("xls and ppt are allowlisted and map to their extensions", () => {
+    expect(isAllowedChatFileMime("application/vnd.ms-excel")).toBe(true);
+    expect(isAllowedChatFileMime("application/vnd.ms-powerpoint")).toBe(true);
+    expect(extFromChatMime("application/vnd.ms-excel")).toBe("xls");
+    expect(extFromChatMime("application/vnd.ms-powerpoint")).toBe("ppt");
+  });
+});
+
+describe("isChatFileContentMatching (magic-byte sniff)", () => {
+  const OLE = Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0x00, 0x00]);
+  const PK = Buffer.from([0x50, 0x4b, 0x03, 0x04]);
+  function zipWith(marker: string): Buffer {
+    return Buffer.concat([PK, Buffer.from("junk" + marker + "more", "utf-8")]);
+  }
+
+  test("accepts genuine files for every allowlisted MIME", () => {
+    const genuine: [Buffer, string][] = [
+      [Buffer.from([0xff, 0xd8, 0xff, 0xe0]), "image/jpeg"],
+      [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/png"],
+      [Buffer.from("GIF89a", "ascii"), "image/gif"],
+      [Buffer.from("GIF87a", "ascii"), "image/gif"],
+      [Buffer.concat([Buffer.from("RIFF", "ascii"), Buffer.from([0x10, 0, 0, 0]), Buffer.from("WEBP", "ascii")]), "image/webp"],
+      [Buffer.from("%PDF-1.7", "ascii"), "application/pdf"],
+      [Buffer.from("hello world\n", "utf-8"), "text/plain"],
+      [Buffer.from("a,b,c\n1,2,3\n", "utf-8"), "text/csv"],
+      [PK, "application/zip"],
+      [Buffer.from([0x49, 0x44, 0x33, 0x04]), "audio/mpeg"],
+      [Buffer.from([0xff, 0xfb, 0x90, 0x00]), "audio/mpeg"],
+      [Buffer.concat([Buffer.from("RIFF", "ascii"), Buffer.from([0x10, 0, 0, 0]), Buffer.from("WAVE", "ascii")]), "audio/wav"],
+      [Buffer.from("OggS", "ascii"), "audio/ogg"],
+      [Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01]), "audio/webm"],
+      [Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x01]), "video/webm"],
+      [Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from("ftypisom", "ascii")]), "video/mp4"],
+      [OLE, "application/msword"],
+      [OLE, "application/vnd.ms-excel"],
+      [OLE, "application/vnd.ms-powerpoint"],
+      [zipWith("word/document.xml"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document"],
+      [zipWith("xl/workbook.xml"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],
+      [zipWith("ppt/presentation.xml"), "application/vnd.openxmlformats-officedocument.presentationml.presentation"],
+    ];
+    for (const [bytes, mime] of genuine) {
+      expect(isChatFileContentMatching(bytes, mime), mime).toBe(true);
+    }
+  });
+
+  test("rejects a renamed binary for every image/document MIME", () => {
+    const exe = Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
+    for (const mime of [
+      "image/jpeg",
+      "image/png",
+      "image/gif",
+      "image/webp",
+      "application/pdf",
+      "application/zip",
+      "audio/mpeg",
+      "video/mp4",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ]) {
+      expect(isChatFileContentMatching(exe, mime), mime).toBe(false);
+    }
+    // A PNG renamed to .jpg, and a zip without the Office marker
+    // claimed as a docx, must both fail.
+    expect(
+      isChatFileContentMatching(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), "image/jpeg"),
+    ).toBe(false);
+    expect(
+      isChatFileContentMatching(PK, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ).toBe(false);
+    expect(isChatFileContentMatching(zipWith("word/document.xml"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")).toBe(false);
+  });
+
+  test("text types reject binary bytes, and empty or unknown inputs fail", () => {
+    expect(isChatFileContentMatching(Buffer.from([0x00, 0x01, 0x02]), "text/plain")).toBe(false);
+    expect(isChatFileContentMatching(Buffer.from([0xff, 0xfe, 0xfd]), "text/csv")).toBe(false);
+    expect(isChatFileContentMatching(Buffer.alloc(0), "image/png")).toBe(false);
+    expect(isChatFileContentMatching("not a buffer", "image/png")).toBe(false);
+    expect(isChatFileContentMatching(Buffer.from([0x89, 0x50]), "application/x-msdownload")).toBe(false);
   });
 });

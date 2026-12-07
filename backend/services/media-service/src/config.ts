@@ -22,6 +22,35 @@ export const config = {
   aiServiceUrl: process.env.AI_SERVICE_URL ?? "http://localhost:4004",
   // Chat file sharing: uploaded files land here (see signaling/chatFiles).
   chatUploadDir: process.env.CHAT_UPLOAD_DIR ?? "./uploads/chat-files",
+  // Whiteboard file sharing: images and PDFs placed on the board land
+  // here (see signaling/boardFiles). Separate from chat files, so a
+  // board upload never appears as a chat message.
+  boardUploadDir: process.env.BOARD_UPLOAD_DIR ?? "./uploads/board-files",
+  // Recording + cloud recording (see mediasoup/recording.ts and
+  // signaling/recordings.ts): finished recordings land here, one
+  // mixed mp4 per session. Cloud upload is a separate step after
+  // finalize; "local" (default) keeps the file on disk only.
+  recordingsDir: process.env.RECORDINGS_DIR ?? "./recordings",
+  recordingCloudProvider: process.env.RECORDING_CLOUD_PROVIDER ?? "local",
+  // S3-compatible cloud upload (RECORDING_CLOUD_PROVIDER=s3). All five
+  // must be set, or cloud upload reports unconfigured and the
+  // recording stays local-only.
+  s3Endpoint: process.env.S3_ENDPOINT ?? "",
+  s3Bucket: process.env.S3_BUCKET ?? "",
+  s3Region: process.env.S3_REGION ?? "",
+  s3AccessKey: process.env.S3_ACCESS_KEY ?? "",
+  s3SecretKey: process.env.S3_SECRET_KEY ?? "",
+  // Scheduled meetings: the meetings-service the join handler asks for the
+  // meeting's owner (host-by-owner), cancelled status and start time.
+  // An unknown code falls back to first-joiner-is-host; an unreachable
+  // service refuses the join instead of falling back.
+  meetingsServiceUrl: process.env.MEETINGS_SERVICE_URL ?? "http://localhost:4005",
+  // Attendance reports: shared secret the media-service sends when it
+  // POSTs a finished report to the meetings-service. Must be the same
+  // value as INTERNAL_API_KEY in the meetings-service. Empty means
+  // reports are kept only as short-lived in-memory snapshots and are
+  // never persisted (see signaling/attendance.ts).
+  internalApiKey: process.env.INTERNAL_API_KEY ?? "",
   mediasoup: {
     workerCount: int("MEDIASOUP_WORKER_COUNT", os.cpus().length),
     listenIp: process.env.MEDIASOUP_LISTEN_IP ?? "0.0.0.0",

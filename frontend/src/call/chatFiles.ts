@@ -11,7 +11,7 @@
  */
 
 export function mediaBaseUrl(): string {
-  return (import.meta.env.VITE_MEDIA_URL as string | undefined) ?? "http://localhost:4001";
+  return (import.meta.env.VITE_MEDIA_URL as string | undefined) ?? "https://localhost:4001";
 }
 
 /** Full URL for the chat-file upload endpoint. */
@@ -19,9 +19,28 @@ export function chatFilesUploadUrl(): string {
   return mediaBaseUrl() + "/api/media/chat-files";
 }
 
-/** Download / preview URL for an attachment (its `url` is the gateway path). */
-export function chatFileHref(url: string): string {
-  return mediaBaseUrl() + url;
+/** Room-membership proof for a file download: the server refuses a
+ *  download without it (403), so every URL the browser fetches
+ *  (image previews, downloads) must carry it. */
+export interface FileUrlProof {
+  roomId: string;
+  socketId: string;
+}
+
+/** Download / preview URL for an attachment (its `url` is the gateway path).
+ *  With a proof, the roomId/socketId query the download route requires
+ *  is appended; without one the bare URL is returned (and the server
+ *  answers 403). */
+export function chatFileHref(url: string, proof?: FileUrlProof): string {
+  const href = mediaBaseUrl() + url;
+  if (!proof) return href;
+  return (
+    href +
+    "?roomId=" +
+    encodeURIComponent(proof.roomId) +
+    "&socketId=" +
+    encodeURIComponent(proof.socketId)
+  );
 }
 
 export const CHAT_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -42,6 +61,8 @@ export const ALLOWED_CHAT_FILE_MIMES: readonly string[] = [
   "video/mp4",
   "video/webm",
   "application/msword",
+  "application/vnd.ms-excel",
+  "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",

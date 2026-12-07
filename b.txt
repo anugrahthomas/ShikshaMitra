@@ -6,8 +6,8 @@ curl -X POST http://localhost:4004/synthesize -H 'Content-Type: application/json
 uvicorn service.main:app --reload --port 4004
 
 
-
-
+\"npm run dev:ai\"
+"dev:ai": "cd ai && uvicorn service.main:app --reload --port 4004",
 
 Student and teacher management
 Course and lesson management

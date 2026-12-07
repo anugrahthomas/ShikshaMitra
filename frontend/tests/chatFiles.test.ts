@@ -41,6 +41,8 @@ describe("checkChatFile", () => {
     expect(CHAT_FILE_MAX_BYTES).toBe(10 * 1024 * 1024);
     expect(checkChatFile({ size: 1024, type: "image/png" })).toBeNull();
     expect(checkChatFile({ size: CHAT_FILE_MAX_BYTES, type: "application/pdf" })).toBeNull();
+    expect(checkChatFile({ size: 1024, type: "application/vnd.ms-excel" })).toBeNull();
+    expect(checkChatFile({ size: 1024, type: "application/vnd.ms-powerpoint" })).toBeNull();
   });
 
   test("empty, over-limit and disallowed files are rejected with a reason", () => {
@@ -66,5 +68,27 @@ describe("chat file urls", () => {
     expect(chatFileHref("/api/media/chat-files/abc.png").endsWith("/api/media/chat-files/abc.png")).toBe(
       true,
     );
+  });
+
+  test("href with proof carries the roomId and socketId the download route requires", () => {
+    expect(
+      chatFileHref("/api/media/chat-files/abc.png", { roomId: "room1", socketId: "s1" }).endsWith(
+        "/api/media/chat-files/abc.png?roomId=room1&socketId=s1",
+      ),
+    ).toBe(true);
+  });
+
+  test("href without proof has no query string", () => {
+    expect(chatFileHref("/api/media/chat-files/abc.png")).not.toContain("?");
+  });
+
+  test("proof values are URL-encoded", () => {
+    const href = chatFileHref("/api/media/chat-files/abc.png", {
+      roomId: "room 1",
+      socketId: "s/1",
+    });
+    expect(
+      href.endsWith("/api/media/chat-files/abc.png?roomId=room%201&socketId=s%2F1"),
+    ).toBe(true);
   });
 });

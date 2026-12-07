@@ -3,6 +3,7 @@ import morgan from "morgan";
 import { config } from "./config.js";
 import { logger } from "./logger.js";
 import { initRateLimiter } from "./middleware/rateLimit.js";
+import { jsonErrorHandler } from "./middleware/jsonErrorHandler.js";
 import { initMailer } from "./mailer.js";
 import { emailRouter } from "./routes/email.js";
 
@@ -23,6 +24,10 @@ async function main(): Promise<void> {
   app.use(emailRouter);
 
   app.use((_req, res) => res.status(404).json({ error: "not found" }));
+
+  // Global error handler: a malformed JSON body must be a JSON 400, not
+  // Express's default HTML error page. Anything else is a JSON 500.
+  app.use(jsonErrorHandler);
 
   app.listen(config.port, () => {
     logger.info(`email-service listening on :${config.port}`);

@@ -1,0 +1,91 @@
+// Prisma schema for the meetings-service (MongoDB).
+// One database per service: lastmeetings (auth-service uses lastcall).
+// Run `npx prisma generate` after changing this file.
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Meeting {
+  id           String   @id @default(auto()) @map("_id") @db.ObjectId
+  /**
+   * Public meeting id: 10 URL-safe chars, the room id and the last part of
+   * the shareable link (/m/<code>). Unguessable by design; unique in the DB.
+   */
+  code         String   @unique
+  title        String
+  description  String?
+  /** auth-service user id of the teacher who owns the meeting */
+  ownerId      String
+  ownerName    String
+  /** instant | scheduled */
+  type         String   @default("scheduled")
+  /** scheduled | cancelled (cancel keeps the record for the past list) */
+  status       String   @default("scheduled")
+  /** UTC instants; the creator's IANA zone is kept for display */
+  startAt      DateTime
+  endAt        DateTime?
+  timezone     String
+  /** bcrypt hash of the optional meeting password; null = no password */
+  passwordHash String?
+  /**
+   * When true, non-owners wait in the waiting room until the owner
+   * (host) joins. Default true for scheduled meetings; instant
+   * meetings resolve it to false in the store (Prisma cannot express
+   * a type-conditional default). Old rows predate the field and read
+   * as true through the media-service default.
+   */
+  requireHostFirst Boolean @default(true)
+  /**
+   * When true, a signed-in account already in the room (as a peer
+   * or waiting) cannot join again from another tab or device.
+   * Default true for scheduled meetings; instant meetings resolve
+   * it to false in the store (Prisma cannot express a
+   * type-conditional default). Old rows predate the field and read
+   * as true through the media-service default. Guests (no user id)
+   * cannot be deduped.
+   */
+  preventDuplicates Boolean @default(true)
+  /**
+   * Recurrence rule, JSON: { freq: daily|weekly|monthly, interval: number,
+   * count?: number, until?: ISO string }. Null = one-off meeting.
+   * Occurrences are expanded on read, never stored as rows.
+   */
+  recurrence   Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([ownerId, startAt])
+  @@index([startAt])
+}
+
+/**
+ * Attendance report for one meeting, written once by the media-service
+ * when the room closes (POST /api/meetings/:code/attendance, internal
+ * key auth) and re-posted over on a repeat close, so the latest report
+ * wins. One row per meeting code: a meeting is one room, and a second
+ * run of the same meeting replaces the first report.
+ * `attendees` is the report's attendee lines (JSON: [{ name, userId?,
+ * joinedAt, leftAt, durationMs, joinCount }], epoch-ms times) and
+ * `qualitySummary` is the quality-analytics worker's opaque
+ * end-of-meeting summary, stored as-is. Kept as JSON rather than a
+ * sub-model: the shape is owned by the media-service and the
+ * quality worker, and the meetings-service only stores and serves it.
+ */
+model AttendanceReport {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  /** meeting code this report belongs to; also the room id */
+  meetingCode    String   @unique
+  roomId         String
+  startedAt      DateTime
+  endedAt        DateTime
+  attendees      Json
+  qualitySummary Json?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

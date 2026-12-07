@@ -8,6 +8,11 @@ export const SUBTITLE_AI_TIMEOUT_MS = 60_000;
  *  in well under a second; 30s is a generous ceiling). */
 export const SUBTITLE_AUDIO_TIMEOUT_MS = 30_000;
 
+/** The AI service rejects /synthesize text over 1000 chars (422); longer
+ *  subtitles are truncated here so the clip is spoken instead of
+ *  silently skipped. */
+export const MAX_SYNTHESIS_TEXT_CHARS = 1000;
+
 export interface SubtitleResult {
   original_text: string;
   translated_text: string;
@@ -63,10 +68,11 @@ export async function transcribeChunk(
  * broadcast) and skips the audio.
  */
 export async function synthesizeSpeech(text: string, target: string = "hi"): Promise<Buffer> {
+  const clipped = text.slice(0, MAX_SYNTHESIS_TEXT_CHARS);
   const res = await fetch(config.aiServiceUrl + "/synthesize", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, target_lang: target }),
+    body: JSON.stringify({ text: clipped, target_lang: target }),
     signal: AbortSignal.timeout(SUBTITLE_AUDIO_TIMEOUT_MS),
   });
   if (!res.ok) {

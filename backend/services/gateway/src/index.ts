@@ -29,15 +29,17 @@ async function main(): Promise<void> {
     res.json({ service: "gateway", ok: true, uptime: process.uptime() });
   });
 
-  // Rate-limited proxy of the media-service HTTP surface.
-  app.use("/api/media", rateLimit(), mediaProxy);
+  // Rate-limited proxy of the media-service HTTP surface. Each mount has
+  // its own limiter, so media traffic cannot starve auth/email/meetings.
+  app.use("/api/media", rateLimit("media"), mediaProxy);
 
   // Socket.IO polling transport (websocket upgrades go through handleUpgrade).
   app.use("/socket.io", socketIoProxy);
 
   // Auth + email microservices (they own their full public paths).
-  app.use("/api/auth", rateLimit(), apiProxy(config.authServiceUrl, "auth-service"));
-  app.use("/api/email", rateLimit(), apiProxy(config.emailServiceUrl, "email-service"));
+  app.use("/api/auth", rateLimit("auth"), apiProxy(config.authServiceUrl, "auth-service"));
+  app.use("/api/email", rateLimit("email"), apiProxy(config.emailServiceUrl, "email-service"));
+  app.use("/api/meetings", rateLimit("meetings"), apiProxy(config.meetingsServiceUrl, "meetings-service"));
 
   app.use((_req, res) => res.status(404).json({ error: "not found" }));
 

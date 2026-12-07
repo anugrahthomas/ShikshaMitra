@@ -1,12 +1,25 @@
 import { expect, test } from "vitest";
 import callReducer, {
   chatMessageReceived,
+  devicesChanged,
   handRaiseReceived,
   joinConnected,
+  joinStarted,
+  meetingNoticeSet,
+  muteAllNoticeSet,
+  ownRoleSet,
+  peopleOpenChanged,
   peerJoined,
   peerLeft,
+  peerRoleChanged,
+  pollReceived,
+  pollVoted,
+  pollsOpenChanged,
+  pollsReceived,
   reactionReceived,
   reactionRemoved,
+  roomLockChanged,
+  screenShareErrorSet,
   subtitleReceived,
   subtitleRemoved,
   subtitlesChanged,
@@ -25,7 +38,7 @@ function reaction(id: string, emoji = "👍"): ReactionState {
 
 function peer(state: ReturnType<typeof freshState>, socketId: string) {
   const found = state.peers.find((p) => p.socketId === socketId);
-  expect(found, "expected peer " + socketId).toBeTruthy();
+  if (!found) throw new Error("expected peer " + socketId);
   return found;
 }
 
@@ -217,4 +230,155 @@ test("chatMessageReceived stores a file message with its attachment", () => {
   expect(state.chat.at(0)?.file?.mime).toBe("image/png");
   // A peer file message counts as unread while the panel is closed.
   expect(state.unread).toBe(1);
+});
+
+test("peerJoined stores the server-given role, defaulting to student", () => {
+  let state = freshState();
+  state = callReducer(
+    state,
+    peerJoined({ socketId: "peer-1", name: "Ana", role: "teacher" }),
+  );
+  expect(peer(state, "peer-1")?.role).toBe("teacher");
+  state = callReducer(state, peerJoined({ socketId: "peer-2", name: "Bo" }));
+  expect(peer(state, "peer-2")?.role).toBe("student");
+});
+
+test("ownRoleSet and peerRoleChanged track roles, including self", () => {
+  let state = freshState();
+  state = callReducer(state, joinConnected({ socketId: "me" }));
+  state = callReducer(state, ownRoleSet({ role: "host" }));
+  expect(state.myRole).toBe("host");
+  state = callReducer(state, peerJoined({ socketId: "peer-1", name: "Ana", role: "student" }));
+  state = callReducer(state, peerRoleChanged({ socketId: "peer-1", role: "co-host" }));
+  expect(peer(state, "peer-1")?.role).toBe("co-host");
+  state = callReducer(state, peerRoleChanged({ socketId: "me", role: "teacher" }));
+  expect(state.myRole).toBe("teacher");
+});
+
+test("roomLockChanged, peopleOpenChanged and meetingNoticeSet", () => {
+  let state = freshState();
+  state = callReducer(state, roomLockChanged({ locked: true }));
+  expect(state.roomLocked).toBe(true);
+  state = callReducer(state, peopleOpenChanged({ open: true }));
+  expect(state.peopleOpen).toBe(true);
+  state = callReducer(state, meetingNoticeSet({ notice: "You were removed." }));
+  expect(state.meetingNotice).toBe("You were removed.");
+  state = callReducer(state, meetingNoticeSet({ notice: null }));
+  expect(state.meetingNotice).toBeNull();
+});
+
+test("muteAllNoticeSet shows the transient mute-all toast and clears it", () => {
+  let state = freshState();
+  expect(state.muteAllNotice).toBeNull();
+  state = callReducer(
+    state,
+    muteAllNoticeSet({ notice: "Ana muted everyone (3 participants)." }),
+  );
+  expect(state.muteAllNotice).toBe("Ana muted everyone (3 participants).");
+  state = callReducer(state, muteAllNoticeSet({ notice: null }));
+  expect(state.muteAllNotice).toBeNull();
+});
+
+test("joinStarted resets the mute-all notice with the rest of the call state", () => {
+  let state = freshState();
+  state = callReducer(state, muteAllNoticeSet({ notice: "Ana muted everyone (3 participants)." }));
+  expect(state.muteAllNotice).not.toBeNull();
+  state = callReducer(state, joinStarted({ roomId: "room-1" }));
+  expect(state.muteAllNotice).toBeNull();
+  expect(state.status).toBe("joining");
+});
+
+function poll(id: string, status: "open" | "closed" = "open") {
+  return {
+    id,
+    question: "Lunch today?",
+    options: ["Pizza", "Salad"],
+    createdBy: { socketId: "peer-1", name: "Ana" },
+    anonymous: false,
+    status,
+    allowMultiple: false,
+    isQuiz: false,
+    counts: [1, 0],
+    totalVotes: 1,
+    voters: [["Ana"], []],
+    createdAt: 1000,
+  };
+}
+
+test("pollsReceived keys polls by id, replacing any previous set", () => {
+  let state = freshState();
+  state = callReducer(state, pollsReceived({ polls: [poll("p1"), poll("p2")] }));
+  expect(Object.keys(state.polls).sort()).toEqual(["p1", "p2"]);
+  expect(state.polls["p1"].question).toBe("Lunch today?");
+  state = callReducer(state, pollsReceived({ polls: [poll("p3")] }));
+  expect(Object.keys(state.polls)).toEqual(["p3"]);
+});
+
+test("pollReceived upserts one poll, keeping the others", () => {
+  let state = freshState();
+  state = callReducer(state, pollsReceived({ polls: [poll("p1")] }));
+  const updated = poll("p1");
+  updated.counts = [1, 1];
+  updated.totalVotes = 2;
+  updated.voters = [["Ana"], ["Bo"]];
+  state = callReducer(state, pollReceived({ poll: updated }));
+  expect(state.polls["p1"].counts).toEqual([1, 1]);
+  expect(state.polls["p1"].totalVotes).toBe(2);
+  state = callReducer(state, pollReceived({ poll: poll("p2", "closed") }));
+  expect(Object.keys(state.polls).sort()).toEqual(["p1", "p2"]);
+  expect(state.polls["p2"].status).toBe("closed");
+});
+
+test("pollVoted records my vote per poll without touching the tally", () => {
+  let state = freshState();
+  state = callReducer(state, pollsReceived({ polls: [poll("p1")] }));
+  state = callReducer(state, pollVoted({ pollId: "p1", optionIndex: 1 }));
+  expect(state.myVotes["p1"]).toBe(1);
+  expect(state.polls["p1"].counts).toEqual([1, 0]);
+});
+
+test("pollsOpenChanged toggles the polls panel", () => {
+  let state = freshState();
+  expect(state.pollsOpen).toBe(false);
+  state = callReducer(state, pollsOpenChanged({ open: true }));
+  expect(state.pollsOpen).toBe(true);
+  state = callReducer(state, pollsOpenChanged({ open: false }));
+  expect(state.pollsOpen).toBe(false);
+});
+
+test("joinStarted resets polls, the panel and my votes", () => {
+  let state = freshState();
+  state = callReducer(state, pollsReceived({ polls: [poll("p1")] }));
+  state = callReducer(state, pollVoted({ pollId: "p1", optionIndex: 0 }));
+  state = callReducer(state, pollsOpenChanged({ open: true }));
+  state = callReducer(state, joinStarted({ roomId: "room-1" }));
+  expect(state.polls).toEqual({});
+  expect(state.myVotes).toEqual({});
+  expect(state.pollsOpen).toBe(false);
+});
+
+test("devicesChanged starts unset and updates one device at a time", () => {
+  let state = freshState();
+  expect(state.micDeviceId).toBeUndefined();
+  expect(state.cameraDeviceId).toBeUndefined();
+  expect(state.audioOutputDeviceId).toBeUndefined();
+  state = callReducer(state, devicesChanged({ micDeviceId: "mic-2" }));
+  expect(state.micDeviceId).toBe("mic-2");
+  expect(state.cameraDeviceId).toBeUndefined();
+  state = callReducer(
+    state,
+    devicesChanged({ cameraDeviceId: "cam-1", audioOutputDeviceId: "spk-1" }),
+  );
+  expect(state.micDeviceId).toBe("mic-2");
+  expect(state.cameraDeviceId).toBe("cam-1");
+  expect(state.audioOutputDeviceId).toBe("spk-1");
+});
+
+test("screenShareErrorSet stores the failure and clears it", () => {
+  let state = freshState();
+  expect(state.screenShareError).toBeNull();
+  state = callReducer(state, screenShareErrorSet({ error: "Screen sharing was blocked." }));
+  expect(state.screenShareError).toBe("Screen sharing was blocked.");
+  state = callReducer(state, screenShareErrorSet({ error: null }));
+  expect(state.screenShareError).toBeNull();
 });

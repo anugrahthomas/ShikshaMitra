@@ -4,7 +4,7 @@ import { logger } from "../logger.js";
 import * as store from "../store/userStore.js";
 import type { User } from "../store/userStore.js";
 import { signAccessToken } from "../services/tokens.js";
-import { issueRefreshToken } from "../services/session.js";
+import { issueRefreshToken, sessionMeta } from "../services/session.js";
 import {
   buildGithubAuthUrl,
   buildGoogleAuthUrl,
@@ -37,6 +37,11 @@ async function findOrCreateOAuthUser(
   const normalizedEmail = email.toLowerCase();
   let user = await store.findByProvider(provider, sub);
   if (!user) {
+    // An unverified provider email can never link an account or create one.
+    // Only an already-linked account may sign in with it.
+    if (!emailVerified) {
+      throw new Error("oauth: provider email is not verified");
+    }
     const byEmail = await store.findByEmail(normalizedEmail);
     if (byEmail) {
       user =
@@ -63,13 +68,21 @@ async function findOrCreateOAuthUser(
 
 /** Issue the refresh cookie + access token, then hand off to the SPA. */
 async function completeOAuthLogin(
+  req: import("express").Request,
   res: import("express").Response,
   user: User,
 ): Promise<void> {
-  const refreshToken = await issueRefreshToken(user.id);
+  if (user.status === "suspended") {
+    res.redirect(302, config.frontendUrl + "/login?error=account_suspended");
+    return;
+  }
+  const refreshToken = await issueRefreshToken(user.id, sessionMeta(req));
   setRefreshCookie(res, refreshToken);
   const accessToken = signAccessToken(user);
-  res.redirect(302, `${config.frontendUrl}/auth/callback?accessToken=${accessToken}`);
+  // The token goes in the URL fragment, never the query string: fragments
+  // are not sent to servers, so the token never lands in logs or referrers.
+  // The callback page reads it from location.hash.
+  res.redirect(302, config.frontendUrl + "/auth/callback#accessToken=" + encodeURIComponent(accessToken));
 }
 
 // ---------------------------------------------------------------------------
@@ -83,7 +96,7 @@ router.get("/oauth/google", strictLimiter(), (_req, res) => {
   res.redirect(302, buildGoogleAuthUrl(createOAuthState()));
 });
 
-router.get("/oauth/google/callback", strictLimiter(), async (req, res, next) => {
+router.get("/oauth/google/callback", strictLimiter(), async (req, res) => {
   try {
     if (!googleEnabled()) {
       res.status(503).json({ error: "google oauth not configured" });
@@ -100,11 +113,14 @@ router.get("/oauth/google/callback", strictLimiter(), async (req, res, next) => 
       profile.sub,
       profile.email,
       profile.name ?? profile.email,
-      profile.email_verified ?? true,
+      profile.email_verified === true,
     );
-    await completeOAuthLogin(res, user);
+    await completeOAuthLogin(req, res, user);
   } catch (err) {
-    next(err);
+    // OAuth failures redirect to the login page instead of a raw 500 JSON
+    // page (token exchange failures, unverified Google email, DB errors).
+    logger.warn("oauth google callback failed: " + (err instanceof Error ? err.message : String(err)));
+    res.redirect(302, config.frontendUrl + "/login?error=oauth_failed");
   }
 });
 
@@ -119,7 +135,7 @@ router.get("/oauth/github", strictLimiter(), (_req, res) => {
   res.redirect(302, buildGithubAuthUrl(createOAuthState()));
 });
 
-router.get("/oauth/github/callback", strictLimiter(), async (req, res, next) => {
+router.get("/oauth/github/callback", strictLimiter(), async (req, res) => {
   try {
     if (!githubEnabled()) {
       res.status(503).json({ error: "github oauth not configured" });
@@ -138,9 +154,11 @@ router.get("/oauth/github/callback", strictLimiter(), async (req, res, next) => 
       profile.name ?? profile.login,
       true, // email came from GitHub's verified list
     );
-    await completeOAuthLogin(res, user);
+    await completeOAuthLogin(req, res, user);
   } catch (err) {
-    next(err);
+    // OAuth failures redirect to the login page instead of a raw 500 JSON page.
+    logger.warn("oauth github callback failed: " + (err instanceof Error ? err.message : String(err)));
+    res.redirect(302, config.frontendUrl + "/login?error=oauth_failed");
   }
 });
 

@@ -22,6 +22,13 @@ export type EmailApiProvider = "" | "resend" | "sendgrid";
 function emailApiProvider(): EmailApiProvider {
   const v = (process.env.EMAIL_API_PROVIDER ?? "").toLowerCase();
   if (v === "resend" || v === "sendgrid") return v;
+  if (v !== "") {
+    throw new Error(
+      "[email-service] unknown EMAIL_API_PROVIDER " +
+        JSON.stringify(v) +
+        " (expected \"resend\", \"sendgrid\", or empty)",
+    );
+  }
   return "";
 }
 
@@ -37,17 +44,30 @@ export interface SmtpConfig {
 
 /** Returns null when the provider is not configured (HOST unset). */
 function smtpConfig(prefix: "SMTP_PRIMARY" | "SMTP_FALLBACK"): SmtpConfig | null {
-  const host = process.env[`${prefix}_HOST`];
+  const host = process.env[prefix + "_HOST"];
   if (!host) return null;
-  return {
+  const cfg: SmtpConfig = {
     host,
-    port: num(`${prefix}_PORT`, 587),
-    user: process.env[`${prefix}_USER`] ?? "",
-    pass: process.env[`${prefix}_PASS`] ?? "",
-    secure: bool(`${prefix}_SECURE`, false),
-    fromEmail: process.env[`${prefix}_FROM_EMAIL`] ?? "",
-    fromName: process.env[`${prefix}_FROM_NAME`] ?? "",
+    port: num(prefix + "_PORT", 587),
+    user: process.env[prefix + "_USER"] ?? "",
+    pass: process.env[prefix + "_PASS"] ?? "",
+    secure: bool(prefix + "_SECURE", false),
+    fromEmail: process.env[prefix + "_FROM_EMAIL"] ?? "",
+    fromName: process.env[prefix + "_FROM_NAME"] ?? "",
   };
+  // A half-configured primary SMTP host can never send: user/pass/from are
+  // all required to build the transport and the From header. Log loudly
+  // instead of failing silently at send time. (console, not the winston
+  // logger: logger.ts imports this config module, so importing it here
+  // would be a circular import.)
+  if (prefix === "SMTP_PRIMARY" && (!cfg.user || !cfg.pass || !cfg.fromEmail)) {
+    console.error(
+      "[email-service] SMTP_PRIMARY_HOST is set but SMTP_PRIMARY_USER, " +
+        "SMTP_PRIMARY_PASS or SMTP_PRIMARY_FROM_EMAIL is empty — " +
+        "SMTP primary mail will fail",
+    );
+  }
+  return cfg;
 }
 
 export const config = {

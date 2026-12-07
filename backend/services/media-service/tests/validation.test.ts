@@ -4,11 +4,14 @@ import {
   REACTION_MIN_GAP_MS,
   SUBTITLE_CHUNK_MAX_BYTES,
   canSendReaction,
+  fileDownloadCorsHeaders,
   isAllowedReaction,
+  isMeetingCode,
   isSupportedSubtitlePair,
   isValidAudioChunk,
   isValidBooleanFlag,
   isValidHandRaise,
+  resolveMeetingId,
 } from "../src/signaling/validation.js";
 
 test("isAllowedReaction accepts exactly the 10 tray emoji", () => {
@@ -76,4 +79,65 @@ test("isValidBooleanFlag accepts only booleans", () => {
   for (const value of bad) {
     expect(isValidBooleanFlag(value)).toBe(false);
   }
+});
+
+test("isMeetingCode accepts a 10-char code from the meeting alphabet", () => {
+  expect(isMeetingCode("Ab3dEf7hJk")).toBe(true);
+  expect(isMeetingCode("abcdefghij")).toBe(true);
+  expect(isMeetingCode("23456789AB")).toBe(true);
+});
+
+test("isMeetingCode rejects a 6-char ad-hoc room code", () => {
+  expect(isMeetingCode("ABC123")).toBe(false);
+  expect(isMeetingCode("abc123")).toBe(false);
+});
+
+test("isMeetingCode rejects the wrong alphabet and the wrong length", () => {
+  // Ambiguous lookalikes are not in the alphabet: 0, O, 1, l.
+  expect(isMeetingCode("Ab3dEf7hJ0")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJO")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJ1")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJl")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJ!")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJ-")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJ")).toBe(false);
+  expect(isMeetingCode("Ab3dEf7hJk2")).toBe(false);
+  expect(isMeetingCode("")).toBe(false);
+});
+
+test("isMeetingCode rejects non-strings", () => {
+  const bad: unknown[] = [42, null, undefined, {}, ["Ab3dEf7hJk"]];
+  for (const value of bad) {
+    expect(isMeetingCode(value)).toBe(false);
+  }
+});
+
+test("resolveMeetingId prefers the supplied meetingId", () => {
+  expect(resolveMeetingId("Ab3dEf7hJk", "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+  expect(resolveMeetingId("  Ab3dEf7hJk  ", "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+});
+
+test("resolveMeetingId falls back to the room id when it looks like a meeting code", () => {
+  expect(resolveMeetingId(undefined, "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+  expect(resolveMeetingId("", "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+  expect(resolveMeetingId("   ", "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+  expect(resolveMeetingId(null, "Ab3dEf7hJk")).toBe("Ab3dEf7hJk");
+});
+
+test("resolveMeetingId is undefined for an ad-hoc room with no meetingId", () => {
+  expect(resolveMeetingId(undefined, "ABC123")).toBe(undefined);
+  expect(resolveMeetingId("", "my-room")).toBe(undefined);
+  expect(resolveMeetingId(undefined, "")).toBe(undefined);
+});
+
+test("fileDownloadCorsHeaders echoes the configured frontend origin", () => {
+  expect(fileDownloadCorsHeaders("https://localhost:5173")).toEqual({
+    "Access-Control-Allow-Origin": "https://localhost:5173",
+  });
+});
+
+test("fileDownloadCorsHeaders sets no header for an empty origin", () => {
+  expect(fileDownloadCorsHeaders("")).toEqual({});
+  expect(fileDownloadCorsHeaders("   ")).toEqual({});
+  expect(fileDownloadCorsHeaders(undefined as unknown as string)).toEqual({});
 });

@@ -2,7 +2,12 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 // Importing the service pulls in the auth config, which throws unless
 // JWT_SECRET is at least 32 chars. Set test-only secrets first.
+// PUBLIC_BASE_URL is pinned too: config loads the real .env via dotenv,
+// and the developer's .env sets it to https — the tests must not depend
+// on that. https is also the correct value (it is what is registered
+// with Google/GitHub).
 process.env.JWT_SECRET = "test-secret-that-is-long-enough-1234";
+process.env.PUBLIC_BASE_URL = "https://localhost:3000";
 process.env.GOOGLE_CLIENT_ID = "test-google-id";
 process.env.GOOGLE_CLIENT_SECRET = "test-google-secret";
 process.env.GITHUB_CLIENT_ID = "test-github-id";
@@ -59,7 +64,7 @@ describe("authorize urls", () => {
     );
     expect(url.searchParams.get("client_id")).toBe("test-google-id");
     expect(url.searchParams.get("redirect_uri")).toBe(
-      "http://localhost:3000/api/auth/oauth/google/callback",
+      "https://localhost:3000/api/auth/oauth/google/callback",
     );
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("scope")).toBe("openid email profile");
@@ -71,7 +76,7 @@ describe("authorize urls", () => {
     expect(url.origin + url.pathname).toBe("https://github.com/login/oauth/authorize");
     expect(url.searchParams.get("client_id")).toBe("test-github-id");
     expect(url.searchParams.get("redirect_uri")).toBe(
-      "http://localhost:3000/api/auth/oauth/github/callback",
+      "https://localhost:3000/api/auth/oauth/github/callback",
     );
     expect(url.searchParams.get("scope")).toBe("user:email");
     expect(url.searchParams.get("state")).toBe("state-2");

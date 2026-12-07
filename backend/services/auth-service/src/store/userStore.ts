@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { RefreshToken as PrismaRefreshToken, User as PrismaUser } from "@prisma/client";
 import { prisma } from "../db.js";
+import { recordRevokedTokens } from "../services/session.js";
 
 /** Single-use token (email verification / password reset). Only the hash is stored. */
 export interface EmailToken {
@@ -29,6 +30,17 @@ export interface User {
   providers: { google?: string; github?: string };
   avatarUrl?: string | null;
   phone?: string | null;
+  phoneVerified: boolean;
+  phoneVerification: EmailToken | null;
+  /** classroom identity: what the user joins meetings as */
+  role: "teacher" | "student";
+  /** active | suspended (suspended users cannot log in or refresh) */
+  status: "active" | "suspended";
+  twoFactorEnabled: boolean;
+  /** AES-encrypted TOTP secret, or null when 2FA is not set up */
+  twoFactorSecret?: string | null;
+  /** sha256 hashes of the single-use backup codes */
+  twoFactorBackupCodes: string[];
   createdAt: number;
   updatedAt: number;
 }
@@ -40,6 +52,8 @@ export interface CreateUserInput {
   emailVerified: boolean;
   emailVerification: EmailToken | null;
   providers: { google?: string; github?: string };
+  /** account role; defaults to student (DB default) */
+  role?: "teacher" | "student";
 }
 
 type UserRow = PrismaUser & { refreshTokens: PrismaRefreshToken[] };
@@ -71,6 +85,14 @@ function toUser(u: UserRow): User {
     },
     avatarUrl: u.avatarUrl,
     phone: u.phone,
+    phoneVerified: u.phoneVerified,
+    phoneVerification: toEmailToken(u.phoneVerificationCodeHash, u.phoneVerificationExpiresAt),
+    // Rows created before the role field default to student.
+    role: u.role === "teacher" ? "teacher" : "student",
+    status: u.status === "suspended" ? "suspended" : "active",
+    twoFactorEnabled: u.twoFactorEnabled,
+    twoFactorSecret: u.twoFactorSecret ?? undefined,
+    twoFactorBackupCodes: u.twoFactorBackupCodes,
     createdAt: u.createdAt.getTime(),
     updatedAt: u.updatedAt.getTime(),
   };
@@ -86,6 +108,7 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       email: input.email.toLowerCase(),
       passwordHash: input.passwordHash ?? null,
       emailVerified: input.emailVerified,
+      role: input.role ?? "student",
       emailVerificationTokenHash: input.emailVerification?.tokenHash ?? null,
       emailVerificationExpiresAt: input.emailVerification
         ? new Date(input.emailVerification.expiresAt)
@@ -145,19 +168,48 @@ export async function updateUser(id: string, patch: Partial<User>): Promise<User
   }
   if (patch.avatarUrl !== undefined) data.avatarUrl = patch.avatarUrl ?? null;
   if (patch.phone !== undefined) data.phone = patch.phone ?? null;
+  if (patch.phoneVerified !== undefined) data.phoneVerified = patch.phoneVerified;
+  if (patch.phoneVerification !== undefined) {
+    data.phoneVerificationCodeHash = patch.phoneVerification?.tokenHash ?? null;
+    data.phoneVerificationExpiresAt = patch.phoneVerification
+      ? new Date(patch.phoneVerification.expiresAt)
+      : null;
+  }
+  if (patch.role !== undefined) data.role = patch.role;
+  if (patch.status !== undefined) data.status = patch.status;
+  if (patch.twoFactorEnabled !== undefined) data.twoFactorEnabled = patch.twoFactorEnabled;
+  if (patch.twoFactorSecret !== undefined) data.twoFactorSecret = patch.twoFactorSecret ?? null;
+  if (patch.twoFactorBackupCodes !== undefined) {
+    data.twoFactorBackupCodes = patch.twoFactorBackupCodes;
+  }
 
   // Refresh tokens live in their own relation. Prisma `$transaction` needs a
   // MongoDB replica set, so the replace-all steps run sequentially instead.
+  // Create the replacements BEFORE deleting the old rows: a crash between
+  // the two steps must never leave the user with zero sessions.
   if (patch.refreshTokens !== undefined) {
-    await prisma.refreshToken.deleteMany({ where: { userId: id } });
-    if (patch.refreshTokens.length > 0) {
+    const newHashes = new Set(patch.refreshTokens.map((t) => t.tokenHash));
+    const existing = await prisma.refreshToken.findMany({ where: { userId: id } });
+    const toCreate = patch.refreshTokens.filter(
+      (t) => !existing.some((o) => o.tokenHash === t.tokenHash),
+    );
+    if (toCreate.length > 0) {
       await prisma.refreshToken.createMany({
-        data: patch.refreshTokens.map((t) => ({
+        data: toCreate.map((t) => ({
           tokenHash: t.tokenHash,
           userId: id,
           expiresAt: new Date(t.expiresAt),
         })),
       });
+    }
+    const toDelete = existing.filter((o) => !newHashes.has(o.tokenHash));
+    if (toDelete.length > 0) {
+      await prisma.refreshToken.deleteMany({
+        where: { id: { in: toDelete.map((o) => o.id) } },
+      });
+      await recordRevokedTokens(
+        toDelete.map((o) => ({ tokenHash: o.tokenHash, userId: id, expiresAt: o.expiresAt })),
+      );
     }
   }
 
@@ -209,4 +261,90 @@ export async function findByRefreshToken(
       expiresAt: row.expiresAt.getTime(),
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Invitations
+// ---------------------------------------------------------------------------
+
+export interface Invite {
+  id: string;
+  email: string;
+  role: "teacher" | "student";
+  tokenHash: string;
+  invitedById: string;
+  invitedByName: string;
+  usedAt: number | null;
+  expiresAt: number;
+  createdAt: number;
+}
+
+function toInvite(row: {
+  id: string;
+  email: string;
+  role: string;
+  tokenHash: string;
+  invitedById: string;
+  invitedByName: string;
+  usedAt: Date | null;
+  expiresAt: Date;
+  createdAt: Date;
+}): Invite {
+  return {
+    id: row.id,
+    email: row.email,
+    role: row.role === "teacher" ? "teacher" : "student",
+    tokenHash: row.tokenHash,
+    invitedById: row.invitedById,
+    invitedByName: row.invitedByName,
+    usedAt: row.usedAt ? row.usedAt.getTime() : null,
+    expiresAt: row.expiresAt.getTime(),
+    createdAt: row.createdAt.getTime(),
+  };
+}
+
+export async function createInvite(input: {
+  email: string;
+  role: "teacher" | "student";
+  tokenHash: string;
+  invitedById: string;
+  invitedByName: string;
+  expiresAt: number;
+}): Promise<Invite> {
+  const row = await prisma.invite.create({
+    data: {
+      email: input.email.toLowerCase(),
+      role: input.role,
+      tokenHash: input.tokenHash,
+      invitedById: input.invitedById,
+      invitedByName: input.invitedByName,
+      expiresAt: new Date(input.expiresAt),
+    },
+  });
+  return toInvite(row);
+}
+
+export async function findInviteByTokenHash(tokenHash: string): Promise<Invite | undefined> {
+  const row = await prisma.invite.findUnique({ where: { tokenHash } });
+  return row ? toInvite(row) : undefined;
+}
+
+export async function markInviteUsed(id: string): Promise<void> {
+  await prisma.invite.update({ where: { id }, data: { usedAt: new Date() } });
+}
+
+export async function listInvites(): Promise<Invite[]> {
+  const rows = await prisma.invite.findMany({ orderBy: { createdAt: "desc" }, take: 100 });
+  return rows.map(toInvite);
+}
+
+/** Admin user list, newest first (teacher only; see the admin routes). */
+export async function listUsers(limit: number, skip: number): Promise<User[]> {
+  const rows = await prisma.user.findMany({
+    include: withTokens,
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    skip,
+  });
+  return rows.map(toUser);
 }

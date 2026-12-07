@@ -38,15 +38,17 @@ export interface SubtitleCaptureOpts {
 export class SubtitleCapture {
   private recorder: MediaRecorder | null = null;
   private audioCtx: AudioContext | null = null;
-  private analyser: AnalyserNode | null = null;
   private sampleTimer: number | null = null;
   private windowPeak = 0;
   private started = false;
 
-  constructor(
-    private stream: MediaStream,
-    private opts: SubtitleCaptureOpts,
-  ) {}
+  private stream: MediaStream;
+  private opts: SubtitleCaptureOpts;
+
+  constructor(stream: MediaStream, opts: SubtitleCaptureOpts) {
+    this.stream = stream;
+    this.opts = opts;
+  }
 
   start(): void {
     if (this.started) return;
@@ -70,7 +72,6 @@ export class SubtitleCapture {
       analyser.fftSize = 2048;
       source.connect(analyser);
       this.audioCtx = ctx;
-      this.analyser = analyser;
       const buf = new Uint8Array(analyser.fftSize);
       this.sampleTimer = window.setInterval(() => {
         analyser.getByteTimeDomainData(buf);
@@ -96,7 +97,6 @@ export class SubtitleCapture {
     this.recorder = null;
     void this.audioCtx?.close().catch(() => {});
     this.audioCtx = null;
-    this.analyser = null;
     this.windowPeak = 0;
   }
 }

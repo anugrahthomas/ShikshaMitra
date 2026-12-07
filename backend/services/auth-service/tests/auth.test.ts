@@ -17,6 +17,12 @@ function user(overrides: Partial<User> = {}): User {
     passwordReset: null,
     refreshTokens: [],
     providers: {},
+    role: "student",
+    status: "active",
+    phoneVerified: false,
+    phoneVerification: null,
+    twoFactorEnabled: false,
+    twoFactorBackupCodes: [],
     createdAt: 1000,
     updatedAt: 1000,
     ...overrides,
@@ -28,6 +34,9 @@ test("publicUser exposes the safe profile fields", () => {
     user({
       avatarUrl: "https://example.com/a.png",
       phone: "+91 99999 99999",
+      phoneVerified: true,
+      role: "teacher",
+      twoFactorEnabled: true,
       providers: { google: "g-1", github: "gh-1" },
     }),
   );
@@ -38,6 +47,10 @@ test("publicUser exposes the safe profile fields", () => {
     emailVerified: true,
     avatarUrl: "https://example.com/a.png",
     phone: "+91 99999 99999",
+    phoneVerified: true,
+    role: "teacher",
+    status: "active",
+    twoFactorEnabled: true,
     providers: { google: true, github: true },
     createdAt: 1000,
   });
@@ -54,6 +67,7 @@ test("publicUser nulls missing avatar/phone and never leaks secrets", () => {
   );
   expect(result.avatarUrl).toBe(null);
   expect(result.phone).toBe(null);
+  expect(result.role).toBe("student");
   expect(result.providers).toEqual({ google: false, github: false });
   expect("passwordHash" in result).toBe(false);
   expect("emailVerification" in result).toBe(false);

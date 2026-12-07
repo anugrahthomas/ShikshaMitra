@@ -22,13 +22,15 @@ const router = Router();
 // ---------------------------------------------------------------------------
 // validation
 // ---------------------------------------------------------------------------
-const profileSchema = z.object({
+export const profileSchema = z.object({
   name: z.string().trim().min(1).max(40).optional(),
   // Empty/whitespace-only string clears the phone number to null.
   phone: z.preprocess(
     (v) => (typeof v === "string" && v.trim() === "" ? null : v),
     z.string().regex(/^\+?[0-9\s\-()]{7,20}$/).nullable().optional(),
   ),
+  // NOTE: role is deliberately not accepted here — a student could otherwise
+  // promote themselves. Role changes are teacher-only via PATCH /admin/users/:id/role.
 });
 
 const changePasswordSchema = z.object({
@@ -52,8 +54,6 @@ function extFromMime(mimetype: string): string {
       return "gif";
     case "image/webp":
       return "webp";
-    case "image/svg+xml":
-      return "svg";
     default: {
       const part = mimetype.split("/")[1]?.split("+")[0] ?? "img";
       return part.replace(/[^a-z0-9]/gi, "") || "img";
@@ -78,8 +78,8 @@ const upload = multer({
   }),
   fileFilter: (_req, file, cb) => {
     // Non-image files are rejected: req.file stays undefined and the handler
-    // answers 400.
-    cb(null, file.mimetype.startsWith("image/"));
+    // answers 400. SVG is rejected too — it can carry scripts.
+    cb(null, file.mimetype.startsWith("image/") && file.mimetype !== "image/svg+xml");
   },
   limits: { fileSize: AVATAR_MAX_BYTES },
 });
@@ -110,9 +110,13 @@ async function removeAvatarFile(
 router.patch("/me", generalLimiter(), requireAuth, async (req, res, next) => {
   try {
     const body = profileSchema.parse(req.body);
-    const patch: { name?: string; phone?: string | null } = {};
+    const patch: { name?: string; phone?: string | null; phoneVerified?: boolean } = {};
     if (body.name !== undefined) patch.name = body.name;
-    if (body.phone !== undefined) patch.phone = body.phone;
+    if (body.phone !== undefined) {
+      patch.phone = body.phone;
+      // Any phone change (including clearing it) invalidates the old verification.
+      patch.phoneVerified = false;
+    }
     const user =
       Object.keys(patch).length > 0
         ? await store.updateUser(req.user!.id, patch)
@@ -197,7 +201,13 @@ router.post("/change-password", generalLimiter(), requireAuth, async (req, res, 
     }
     const passwordHash = await bcrypt.hash(newPassword, 10);
     const cookieToken = getCookie(req, REFRESH_COOKIE);
-    await revokeOtherRefreshTokens(user.id, cookieToken ? sha256Hex(cookieToken) : undefined);
+    if (!cookieToken) {
+      // Without the cookie there is no current session to keep — revoking
+      // with an undefined hash would log the caller out everywhere.
+      res.status(400).json({ error: "refresh cookie is required to keep the current session" });
+      return;
+    }
+    await revokeOtherRefreshTokens(user.id, sha256Hex(cookieToken));
     await store.updateUser(user.id, { passwordHash });
     void sendTemplate(user.email, "password-changed", { name: user.name });
     logger.info(`password changed: ${user.email}`);

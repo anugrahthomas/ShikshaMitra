@@ -26,16 +26,21 @@ const authSlice = createSlice({
   },
   extraReducers: (builder) => {
     builder
+      // Login either completes (accessToken) or stops at the 2FA step
+      // (twoFactorRequired) — only the first one sets credentials.
       .addMatcher(authApi.endpoints.login.matchFulfilled, (state, { payload }) => {
+        if ("accessToken" in payload) {
+          state.accessToken = payload.accessToken;
+          state.user = payload.user;
+        }
+      })
+      .addMatcher(authApi.endpoints.login2fa.matchFulfilled, (state, { payload }) => {
         state.accessToken = payload.accessToken;
         state.user = payload.user;
       })
       .addMatcher(authApi.endpoints.signup.matchFulfilled, (state, { payload }) => {
         state.accessToken = payload.accessToken;
         state.user = payload.user;
-      })
-      .addMatcher(authApi.endpoints.refresh.matchFulfilled, (state, { payload }) => {
-        state.accessToken = payload.accessToken;
       })
       .addMatcher(authApi.endpoints.getMe.matchFulfilled, (state, { payload }) => {
         state.user = payload.user;

@@ -2,11 +2,16 @@ export type TemplateName =
   | "verify-email"
   | "welcome"
   | "password-reset"
-  | "password-changed";
+  | "password-changed"
+  | "invite";
 
 export interface TemplateData {
   name?: string;
   link?: string;
+  /** who invited the recipient (invite template) */
+  inviter?: string;
+  /** the role the recipient is invited as (invite template) */
+  role?: string;
 }
 
 export interface RenderedTemplate {
@@ -127,6 +132,30 @@ ${cta("Reset password", link)}
       `<p style="color:#3f3f46;">${esc(greeting(name))}</p>
 <p style="color:#3f3f46;">This is a security notice: the password for your account was just changed.</p>
 <p style="color:#3f3f46;">If this was you, no further action is needed. If you didn't make this change, please contact us immediately so we can secure your account.</p>`,
+    ),
+  }),
+
+  invite: ({ name, link, inviter, role }) => ({
+    subject: `You're invited to join ${APP_NAME}`,
+    text: [
+      greeting(name),
+      "",
+      `${inviter ?? "Someone"} invited you to join ${APP_NAME} as a ${role ?? "student"}.`,
+      "",
+      "Create your account with the link below:",
+      "",
+      link ?? "(no invitation link was provided)",
+      "",
+      "This invitation expires in 7 days.",
+      "",
+      `— The ${APP_NAME} team`,
+    ].join("\n"),
+    html: shell(
+      `You're invited to join ${APP_NAME}`,
+      `<p style="color:#3f3f46;">${esc(greeting(name))}</p>
+<p style="color:#3f3f46;">${esc(inviter ?? "Someone")} invited you to join ${APP_NAME} as a <strong>${esc(role ?? "student")}</strong>.</p>
+${cta("Create your account", link)}
+<p style="font-size:12px;color:#71717a;">This invitation expires in 7 days.</p>`,
     ),
   }),
 };

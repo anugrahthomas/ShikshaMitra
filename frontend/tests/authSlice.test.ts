@@ -16,8 +16,12 @@ function credentials(): AuthResponse {
       emailVerified: true,
       avatarUrl: null,
       phone: null,
+      phoneVerified: false,
+      role: "teacher",
+      status: "active",
+      twoFactorEnabled: false,
       providers: { google: false, github: false },
-      createdAt: "2026-11-05T00:00:00.000Z",
+      createdAt: 1762300000000,
     },
   };
 }
@@ -30,6 +34,13 @@ test("setCredentials stores token and user", () => {
   const state = authReducer(freshState(), setCredentials(credentials()));
   expect(state.accessToken).toBe("token-1");
   expect(state.user?.email).toBe("ana@example.com");
+  expect(state.user?.role).toBe("teacher");
+});
+
+test("User.createdAt is epoch-ms, as the backend sends it", () => {
+  const state = authReducer(freshState(), setCredentials(credentials()));
+  expect(typeof state.user?.createdAt).toBe("number");
+  expect(state.user?.createdAt).toBe(1762300000000);
 });
 
 test("setAccessToken replaces only the token", () => {

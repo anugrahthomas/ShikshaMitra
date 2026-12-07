@@ -13,8 +13,39 @@ gateway forwards the path unchanged (`:3000/api/auth/*` → here).
 - **Google + GitHub OAuth** login (code exchange via `fetch`, CSRF `state`).
   OAuth accounts link to an existing email account or are created verified.
 - **JWT access tokens** (15 min default) + **rotating opaque refresh tokens**
-  in an `httpOnly` cookie. Resetting the password revokes all sessions;
-  changing it from the profile keeps only the current session.
+  in an httpOnly cookie. Resetting the password revokes all sessions;
+  changing it from the profile keeps only the current session. Replaying
+  an already-revoked (rotated) refresh token revokes the whole token
+  family at once; revoked hashes are kept until they would have expired.
+- **Two-factor auth (TOTP)** — `POST /2fa/setup` returns a secret +
+  QR code; `POST /2fa/verify` enables it and returns 10 single-use
+  backup codes; `POST /2fa/disable` needs the password or a TOTP code.
+  The secret is AES-256-GCM encrypted in the DB (key from TOTP_ENCRYPTION_KEY
+  when set, otherwise the legacy JWT_SECRET-derived key with a startup
+  warning). Backup codes are 10 single-use codes in xxxxx-xxxxx form.
+  Disabling 2FA accepts the password or a TOTP code, and a wrong password
+  falls through to the code check instead of rejecting outright.
+  Login for 2FA accounts returns `{ twoFactorRequired, twoFactorToken }`
+  and completes at `POST /login/2fa`.
+- **Sessions & devices** — refresh tokens record device name, user-agent
+  and IP at issue time. `GET /me/sessions` lists them (current flagged),
+  `DELETE /me/sessions/:id` revokes one, `POST /me/sessions/revoke-others`
+  logs out everywhere else.
+- **Phone verification** — `POST /me/phone/send-code` texts a 6-digit
+  code, `POST /me/phone/verify` checks it. The SMS provider is
+  pluggable (`SMS_PROVIDER=dev` logs the code, `=twilio` sends a real
+  text with TWILIO_* set). Sends are throttled: a 60-second cooldown per
+  user and 10 codes per user / per number per UTC day (429 when hit).
+  With SMS_PROVIDER=dev in production the send-code route answers 503,
+  and the dev provider never logs the code body. Changing the phone
+  number (including clearing it) resets phoneVerified to false.
+- **Teacher admin** — `GET /admin/users` + `PATCH /admin/users/:id/status`
+  (suspend/reactivate; suspending revokes all sessions at once),
+  `POST /admin/invites` + `GET /admin/invites` (7-day email invitations;
+  signup with a valid invite starts verified with the invited role),
+  POST /admin/users/import (CSV name,email,role, max 100 rows). Role changes
+  are teacher-only via PATCH /admin/users/:id/role (never your own role);
+  PATCH /me cannot change a role.
 - **User profiles** — name, phone number and avatar uploads (`/me`,
   `/me/avatar`, `/change-password`).
 - **Logging** — morgan HTTP logs piped into winston (`http` level).
@@ -87,8 +118,24 @@ Notes:
 | GET    | `/oauth/github`         | –    | 302 → GitHub authorize                   |
 | GET    | `/oauth/github/callback`| –    | 302 → frontend `/auth/callback`          |
 | GET    | `/health`               | –    | `{ ok, service }`                        |
+| POST   | `/login/2fa`            | –    | `{ twoFactorToken, code }` → full login  |
+| POST   | `/2fa/setup`            | JWT  | `{ secret, otpauthUrl, qrDataUrl }`      |
+| POST   | `/2fa/verify`           | JWT  | `{ code }` → `{ ok, backupCodes }`       |
+| POST   | `/2fa/disable`          | JWT  | `{ password? , code? }`; 200 `{ ok }`    |
+| GET    | `/me/sessions`          | JWT  | live sessions; 200 `{ sessions }`        |
+| DELETE | `/me/sessions/:id`      | JWT  | revoke one session (not the current one) |
+| POST   | `/me/sessions/revoke-others` | JWT | log out everywhere else; 200 `{ ok }`   |
+| POST   | `/me/phone/send-code`   | JWT  | `{ phone }` → SMS a 6-digit code         |
+| POST   | `/me/phone/verify`      | JWT  | `{ code }` → `{ ok }`                    |
+| GET    | `/admin/users`          | JWT+teacher | user list; 200 `{ users }`         |
+| PATCH  | `/admin/users/:id/status` | JWT+teacher | `{ status }` suspend/reactivate  |
+| PATCH  | `/admin/users/:id/role` | JWT+teacher | `{ role }` teacher/student; never your own role |
+| POST   | `/admin/invites`        | JWT+teacher | `{ email, role }` → 201 `{ invite }` |
+| GET    | `/admin/invites`        | JWT+teacher | invitation list                  |
+| GET    | `/invites/:token/validate` | –  | `{ valid, email?, role? }`               |
+| POST   | `/admin/users/import`   | JWT+teacher | multipart CSV → `{ created, skipped, errors }` |
 
-`user` is `{ id, name, email, emailVerified, avatarUrl, phone, providers: { google, github }, createdAt }`.
+`user` is `{ id, name, email, emailVerified, avatarUrl, phone, phoneVerified, role, status, twoFactorEnabled, providers: { google, github }, createdAt }`.
 `avatarUrl` is a path like `/api/auth/uploads/avatars/<userId>-<ts>.jpg` (null
 when unset) — prefix it with the API base URL. `phone` is null when unset.
 Only token **hashes** are ever stored (SHA-256); raw tokens only travel in
@@ -96,9 +143,9 @@ email links and the refresh cookie.
 
 ### Avatar flow
 
-- `POST /me/avatar` takes `multipart/form-data` with a single `avatar`
-  field: images only (`image/*` mimetype), max 2 MB → otherwise
-  `400 { error }`.
+- POST /me/avatar takes multipart/form-data with a single avatar field:
+  images only (image/* mimetype, except SVG which is rejected), max 2 MB,
+  otherwise 400 with an error.
 - Files are stored under `UPLOAD_DIR/avatars/<userId>-<Date.now()>.<ext>`
   and the user's previous avatar file is deleted best-effort.
 - `GET /api/auth/uploads/avatars/<file>` serves them; the route sits under
@@ -112,6 +159,22 @@ email links and the refresh cookie.
 `PATCH /me` accepts `{ name?, phone? }`. `phone` must match
 `^\+?[0-9\s\-()]{7,20}$`; `null` or an empty string clears it to null.
 `name` is 1–40 chars.
+
+### Verification status and known leaks (audit follow-ups)
+
+Email verification is currently cosmetic: emailVerified is set by the
+verify-email link, but nothing enforces it - unverified accounts can sign
+in and use the app normally. Do not add enforcement until mail delivery
+is reliable (see EMAIL_SERVICE_API_KEY in the Env table below); gating
+logins on it now would lock users out when verification emails do not
+arrive. Enforcement is a follow-up once the email-service is dependable.
+
+Two responses also leak account information today: signup answers 409
+"email already registered" when an address is taken, and login answers
+"use OAuth login for this account" for passwordless (OAuth-only)
+accounts. Both confirm that an address has an account, and the login
+message additionally reveals the account type. Keep the behaviour for
+now and revisit if enumeration becomes a concern.
 
 ## Env
 
@@ -131,7 +194,9 @@ email links and the refresh cookie.
 | `COOKIE_SECURE`         | `false`                 | set `true` in production (HTTPS)         |
 | `DATABASE_URL`          | `mongodb://localhost:27017/lastcall` | MongoDB for Prisma               |
 | `UPLOAD_DIR`            | `./uploads`             | avatar storage (served at `/api/auth/uploads`) |
-| `DATA_DIR`              | `./data`                | legacy, no longer used                   |
+| TOTP_ENCRYPTION_KEY | - | dedicated TOTP secret key; when empty the legacy JWT_SECRET-derived key is used (startup warning). Non-rotatable without migration - changing it requires users to re-run 2FA setup |
+| `SMS_PROVIDER`          | `dev`                   | `dev` (log only) or `twilio` (real SMS)  |
+| `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_FROM_NUMBER` | — | needed when `SMS_PROVIDER=twilio` |
 | `REDIS_URL`             | `redis://localhost:6379`| optional (in-memory fallback)            |
 | `LOG_LEVEL`             | `info`                  |                                          |
 
@@ -164,9 +229,15 @@ on `prisma generate`) — `npm install` needs no build tools.
 The redirect URIs go through the gateway (`PUBLIC_BASE_URL`), so the
 providers call back to `:3000`, which proxies to this service.
 
-Login buttons should link to `http://localhost:3000/api/auth/oauth/google`
-(or `/github`); on success the service 302s to
-`{FRONTEND_URL}/auth/callback?accessToken=<jwt>` with the refresh cookie set.
+Login buttons should link to http://localhost:3000/api/auth/oauth/google
+(or /github); on success the service 302s to
+{FRONTEND_URL}/auth/callback#accessToken=<jwt> with the refresh cookie set.
+The token travels in the URL fragment, never the query string: the callback
+page reads it from location.hash, so it never reaches servers, logs or
+referrers. OAuth failures redirect to {FRONTEND_URL}/login?error=oauth_failed,
+and suspended accounts to {FRONTEND_URL}/login?error=account_suspended.
+Google only links or creates an account when Google reports the email as
+verified (email_verified exactly true); an unverified Google email is refused.
 
 ## Smoke tests
 

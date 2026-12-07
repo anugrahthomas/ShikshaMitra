@@ -1,6 +1,7 @@
 import proxy from "express-http-proxy";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
+import { appendForwardedFor } from "./forwardedFor.js";
 
 /**
  * HTTP proxy for the Socket.IO polling transport. (Websocket upgrades are
@@ -10,6 +11,8 @@ import { logger } from "../logger.js";
  */
 export const socketIoProxy = proxy(config.mediaServiceUrl, {
   proxyReqPathResolver: (req: any) => req.originalUrl,
+  // Upstream services set trust proxy: give them the real client IP.
+  proxyReqOptDecorator: appendForwardedFor,
   proxyErrorHandler: (err: any, res: any, next: any) => {
     logger.error(`socket.io proxy error: ${err instanceof Error ? err.message : String(err)}`);
     if (!res.headersSent) {

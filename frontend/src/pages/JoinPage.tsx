@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
-import { Dices, LogOut, PhoneCall, Video } from "lucide-react";
+import { Dices, LogOut, PhoneCall, Video, Zap } from "lucide-react";
 import { motion } from "motion/react";
 import { API_URL, useLogoutMutation } from "../store/authApi.ts";
+import { apiErrorMessage, useCreateMeetingMutation } from "../store/meetingsApi.ts";
 import type { AppDispatch, RootState } from "../store/index.ts";
 import { loggedOut } from "../store/authSlice.ts";
 
@@ -27,11 +28,29 @@ export default function JoinPage() {
   const [name, setName] = useState("");
   const [roomId, setRoomId] = useState(randomRoom());
   const [logout] = useLogoutMutation();
+  const [createMeeting, { isLoading: creatingInstant }] = useCreateMeetingMutation();
+  const [instantError, setInstantError] = useState<string | null>(null);
 
   const join = () => {
     const cleanName = name.trim() || user?.name || "Guest";
     const cleanRoom = roomId.trim().toUpperCase() || randomRoom();
     navigate(`/room/${encodeURIComponent(cleanRoom)}`, { state: { name: cleanName } });
+  };
+
+  // Teachers: create a proper instant meeting (shareable link, host is you)
+  // instead of an ad-hoc room code.
+  const startInstantMeeting = async () => {
+    if (!user) return;
+    setInstantError(null);
+    try {
+      const result = await createMeeting({
+        type: "instant",
+        title: `${user.name}'s meeting`,
+      }).unwrap();
+      navigate(`/m/${result.meeting.code}`);
+    } catch (err) {
+      setInstantError(apiErrorMessage(err));
+    }
   };
 
   const handleLogout = async () => {
@@ -165,6 +184,27 @@ export default function JoinPage() {
           >
             <PhoneCall className="h-5 w-5" /> Join call
           </button>
+          {user && (
+            <div className="mt-4 flex items-center justify-center gap-4 text-sm">
+              <Link to="/meetings" className="font-semibold text-emerald-400 hover:underline">
+                Meetings & schedule
+              </Link>
+              {user.role === "teacher" && (
+                <button
+                  type="button"
+                  onClick={() => void startInstantMeeting()}
+                  disabled={creatingInstant}
+                  className="inline-flex items-center gap-1.5 font-semibold text-zinc-300 transition hover:text-white disabled:opacity-50"
+                >
+                  <Zap className="h-4 w-4" />
+                  {creatingInstant ? "Creating…" : "New instant meeting"}
+                </button>
+              )}
+            </div>
+          )}
+          {instantError && (
+            <p className="mt-3 text-center text-sm text-red-400">{instantError}</p>
+          )}
         </div>
 
         <p className="mt-6 text-center text-xs text-zinc-500">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { Link, Navigate } from "react-router";
 import { useSelector } from "react-redux";
 import { motion } from "motion/react";
-import { ArrowLeft, BadgeCheck, Camera, Loader2, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Camera, Loader2, Trash2, Users } from "lucide-react";
 import {
   API_URL,
   apiErrorMessage,
@@ -15,6 +15,7 @@ import {
 } from "../store/authApi.ts";
 import type { RootState } from "../store/index.ts";
 import { Field, FormError, SubmitButton } from "../components/Auth/auth-ui.tsx";
+import SecuritySettings from "../components/Auth/SecuritySettings.tsx";
 
 function initials(name: string): string {
   return name
@@ -53,7 +54,8 @@ export default function DashboardPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploadAvatar, { isLoading: uploading, error: avatarError }] =
     useUploadAvatarMutation();
-  const [removeAvatar, { isLoading: removing }] = useRemoveAvatarMutation();
+  const [removeAvatar, { isLoading: removing, error: removeAvatarError }] =
+    useRemoveAvatarMutation();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -118,7 +120,7 @@ export default function DashboardPage() {
     try {
       await removeAvatar().unwrap();
     } catch {
-      /* surfaced via getMe refetch / avatarError */
+      /* surfaced via removeAvatarError in the avatar FormError below */
     }
   };
 
@@ -153,21 +155,31 @@ export default function DashboardPage() {
         transition={{ duration: 0.3 }}
         className="mx-auto w-full max-w-2xl space-y-5"
       >
-        <div className="flex items-center gap-3">
-          <Link
-            to="/"
-            title="Back"
-            aria-label="Back"
-            className="rounded-full border border-white/10 bg-white/10 p-2.5 text-zinc-300 backdrop-blur-xl transition hover:bg-white/20 hover:text-white"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div>
-            <h1 className="font-display text-2xl font-bold text-white">
-              Account settings
-            </h1>
-            <p className="text-sm text-zinc-400">{user.email}</p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              to="/"
+              title="Back"
+              aria-label="Back"
+              className="rounded-full border border-white/10 bg-white/10 p-2.5 text-zinc-300 backdrop-blur-xl transition hover:bg-white/20 hover:text-white"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            <div>
+              <h1 className="font-display text-2xl font-bold text-white">
+                Account settings
+              </h1>
+              <p className="text-sm text-zinc-400">{user.email}</p>
+            </div>
           </div>
+          {user.role === "teacher" && (
+            <Link
+              to="/admin/users"
+              className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/10 px-4 py-2 text-sm font-semibold text-white backdrop-blur-xl transition hover:bg-white/20"
+            >
+              <Users className="h-4 w-4" /> Manage users
+            </Link>
+          )}
         </div>
 
         <Section title="Profile">
@@ -219,7 +231,15 @@ export default function DashboardPage() {
               )}
             </div>
           </div>
-          <FormError message={avatarError ? apiErrorMessage(avatarError) : null} />
+          <FormError
+            message={
+              avatarError
+                ? apiErrorMessage(avatarError)
+                : removeAvatarError
+                  ? apiErrorMessage(removeAvatarError)
+                  : null
+            }
+          />
 
           <form onSubmit={(e) => void saveProfile(e)} className="space-y-4">
             <FormError message={profileError ? apiErrorMessage(profileError) : null} />
@@ -243,6 +263,18 @@ export default function DashboardPage() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-zinc-300">
+                Your role
+              </span>
+              <p className="text-sm text-zinc-200">
+                {user.role === "teacher" ? "Teacher" : "Student"}
+              </p>
+              <p className="mt-1.5 text-xs text-zinc-500">
+                Teachers can mute everyone, remove people and lock the meeting. Only a teacher
+                admin can change your role.
+              </p>
+            </div>
             <div>
               <span className="mb-1.5 block text-xs font-semibold text-zinc-300">
                 Email
@@ -319,26 +351,7 @@ export default function DashboardPage() {
           </form>
 
           <div className="mt-6 border-t border-white/10 pt-5">
-            <span className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-300">
-              <ShieldCheck className="h-4 w-4" /> Connected accounts
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {["google", "github"].map((p) => {
-                const linked = user.providers[p as "google" | "github"];
-                return (
-                  <span
-                    key={p}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold capitalize ${
-                      linked
-                        ? "bg-emerald-600/20 text-emerald-300"
-                        : "bg-white/5 text-zinc-500"
-                    }`}
-                  >
-                    {p} · {linked ? "linked" : "not linked"}
-                  </span>
-                );
-              })}
-            </div>
+            <SecuritySettings />
           </div>
         </Section>
       </motion.div>

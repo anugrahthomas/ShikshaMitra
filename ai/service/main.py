@@ -1,8 +1,13 @@
-"""AI service — Milestone 1 (FastAPI, port 4004).
+"""AI service — FastAPI, port 4004.
 
-Speech-to-text with Whisper Tiny plus English->Hindi translation, plus Piper Hindi text-to-speech (Milestone 4).
-This is a standalone test service for now: the React app and the
-gateway do not call it yet (that is Milestone 2).
+Speech-to-text with Whisper Tiny plus English<->Hindi translation in
+both directions, plus Piper text-to-speech in the voice of the target
+language (Milestone 4).
+
+The media-service calls this service for every audio chunk (since
+Milestone 2): transcription and translation for live subtitles, and
+synthesis for the translated-voice clips it broadcasts to the room.
+The gateway does not proxy it; the media-service talks to it directly.
 
 Run from the ai/ directory:
     uvicorn service.main:app --reload --port 4004

@@ -11,18 +11,29 @@ const { newOpaqueToken, sha256Hex, signAccessToken, verifyAccessToken } =
   await import("../src/services/tokens.js");
 
 test("signAccessToken round-trips through verifyAccessToken", () => {
-  const token = signAccessToken({ id: "user-1", email: "ana@example.com" });
-  expect(verifyAccessToken(token)).toEqual({ sub: "user-1", email: "ana@example.com" });
+  const token = signAccessToken({ id: "user-1", email: "ana@example.com", name: "Ana", role: "teacher" });
+  expect(verifyAccessToken(token)).toEqual({
+    sub: "user-1",
+    email: "ana@example.com",
+    name: "Ana",
+    role: "teacher",
+  });
+});
+
+test("verifyAccessToken defaults a missing role claim to student", () => {
+  // Tokens issued before the role claim carry no role.
+  const old = jwt.sign({ sub: "user-1", email: "ana@example.com", name: "Ana" }, TEST_SECRET);
+  expect(verifyAccessToken(old).role).toBe("student");
 });
 
 test("verifyAccessToken rejects a tampered token", () => {
-  const token = signAccessToken({ id: "user-1", email: "ana@example.com" });
+  const token = signAccessToken({ id: "user-1", email: "ana@example.com", name: "Ana", role: "student" });
   expect(() => verifyAccessToken(token + "x")).toThrow(/invalid signature|jwt malformed/);
 });
 
 test("verifyAccessToken rejects a token signed with another secret", () => {
   const foreign = jwt.sign(
-    { sub: "user-1", email: "ana@example.com" },
+    { sub: "user-1", email: "ana@example.com", name: "Ana", role: "teacher" },
     "a-different-secret-that-is-long-enough",
   );
   expect(() => verifyAccessToken(foreign)).toThrow(/invalid signature/);

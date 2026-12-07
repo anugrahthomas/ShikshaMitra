@@ -12,6 +12,7 @@ const TEMPLATE_NAMES: TemplateName[] = [
   "welcome",
   "password-reset",
   "password-changed",
+  "invite",
 ];
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -66,6 +67,8 @@ emailRouter.post(
       const rendered = templates[body.template as TemplateName]({
         name: typeof data.name === "string" ? data.name : undefined,
         link: typeof data.link === "string" ? data.link : undefined,
+        inviter: typeof data.inviter === "string" ? data.inviter : undefined,
+        role: typeof data.role === "string" ? data.role : undefined,
       });
       subject = rendered.subject;
       text = rendered.text;

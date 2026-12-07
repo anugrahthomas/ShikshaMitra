@@ -1,5 +1,6 @@
 import proxy from "express-http-proxy";
 import { logger } from "../logger.js";
+import { appendForwardedFor } from "./forwardedFor.js";
 
 /**
  * Pass-through proxy factory for services that own their full public path
@@ -11,6 +12,8 @@ export function apiProxy(target: string, serviceName: string) {
     // Express strips the mount path from req.url; forward the original URL
     // so upstream services receive their full public path (/api/auth/*).
     proxyReqPathResolver: (req: any) => req.originalUrl,
+    // Upstream services set trust proxy: give them the real client IP.
+    proxyReqOptDecorator: appendForwardedFor,
     proxyErrorHandler: (err: any, res: any, next: any) => {
       logger.error(`${serviceName} proxy error: ${err instanceof Error ? err.message : String(err)}`);
       if (!res.headersSent) {

@@ -15,6 +15,18 @@ model User {
   emailVerified               Boolean        @default(false)
   avatarUrl                   String?
   phone                       String?
+  /** classroom identity: what the user joins meetings as (teacher/student) */
+  role                        String          @default("student")
+  /** active | suspended (suspended users cannot log in or refresh) */
+  status                      String          @default("active")
+  phoneVerified               Boolean         @default(false)
+  phoneVerificationCodeHash   String?
+  phoneVerificationExpiresAt  DateTime?
+  /** two-factor auth: AES-encrypted TOTP secret; enabled only after verify */
+  twoFactorEnabled            Boolean         @default(false)
+  twoFactorSecret             String?
+  /** sha256 hashes of the single-use backup codes */
+  twoFactorBackupCodes        String[]        @default([])
   emailVerificationTokenHash  String?
   emailVerificationExpiresAt  DateTime?
   passwordResetTokenHash      String?
@@ -24,13 +36,60 @@ model User {
   createdAt                   DateTime       @default(now())
   updatedAt                   DateTime       @updatedAt
   refreshTokens               RefreshToken[]
+  invitesSent                 Invite[]       @relation("invitedBy")
+
+  @@index([emailVerificationTokenHash])
+  @@index([passwordResetTokenHash])
+  @@index([phoneVerificationCodeHash])
+  @@index([googleId])
+  @@index([githubId])
 }
 
 model RefreshToken {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  tokenHash  String   @unique
+  userId     String   @db.ObjectId
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /** device info, recorded at issue time for the sessions list */
+  deviceName String?
+  userAgent  String?
+  ipAddress  String?
+  lastUsedAt DateTime @default(now())
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+}
+
+/**
+ * Invitation to register: a teacher invites someone by email (as teacher
+ * or student). The raw token is emailed once; only its hash is stored.
+ */
+model Invite {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  email         String
+  role          String    @default("student")
+  tokenHash     String    @unique
+  invitedById   String    @db.ObjectId
+  invitedBy     User      @relation("invitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+  invitedByName String
+  usedAt        DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+
+  @@index([email, expiresAt])
+}
+
+/**
+ * Hashes of refresh tokens that were revoked (rotated, logged out, or
+ * revoked wholesale) — kept until the token would have expired so a replay
+ * of a revoked token can be detected as reuse. No relation to User: the
+ * record must survive the user being deleted.
+ */
+model RevokedRefreshToken {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   tokenHash String   @unique
   userId    String   @db.ObjectId
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
-  createdAt DateTime @default(now())
+  revokedAt DateTime @default(now())
+
+  @@index([userId])
 }
