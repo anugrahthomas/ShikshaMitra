@@ -39,13 +39,11 @@ gateway forwards the path unchanged (`:3000/api/auth/*` → here).
   With SMS_PROVIDER=dev in production the send-code route answers 503,
   and the dev provider never logs the code body. Changing the phone
   number (including clearing it) resets phoneVerified to false.
-- **Teacher admin** — `GET /admin/users` + `PATCH /admin/users/:id/status`
-  (suspend/reactivate; suspending revokes all sessions at once),
-  `POST /admin/invites` + `GET /admin/invites` (7-day email invitations;
-  signup with a valid invite starts verified with the invited role),
-  POST /admin/users/import (CSV name,email,role, max 100 rows). Role changes
-  are teacher-only via PATCH /admin/users/:id/role (never your own role);
-  PATCH /me cannot change a role.
+- **User administration** — Active administrators can list users, suspend
+  or reactivate accounts, change classroom roles, send 7-day email
+  invitations, and import up to 100 CSV rows (`name,email,role`).
+  Administrator access is independent of classroom roles and is checked
+  against MongoDB on every `/admin` request.
 - **User profiles** — name, phone number and avatar uploads (`/me`,
   `/me/avatar`, `/change-password`).
 - **Logging** — morgan HTTP logs piped into winston (`http` level).
@@ -96,6 +94,27 @@ Notes:
 - `prisma.$transaction` is intentionally avoided (MongoDB transactions
   need a replica set); multi-step writes run sequentially instead.
 
+## Provision administrator access
+
+Run these commands from the auth-service directory with `DATABASE_URL` set
+to the intended environment. Generate the Prisma client and build before
+deploying, then grant access to the existing active account chosen by the
+operator.
+
+```bash
+npx prisma generate
+npm run build
+npm run admin:access -- grant admin@example.com
+```
+
+Replace `admin@example.com` with the account's email. Use
+`npm run admin:access -- revoke admin@example.com` to remove access. Existing
+accounts start without administrator access unless explicitly granted.
+The optional MongoDB field requires no backfill. Reload the web app after a
+grant to refresh the account menu. Revocation blocks subsequent admin API
+requests immediately, including requests with an already-issued token.
+The command leaves the account's classroom role intact.
+
 ## Endpoints (`/api/auth`)
 
 | Method | Path                    | Auth | Description                              |
@@ -127,15 +146,15 @@ Notes:
 | POST   | `/me/sessions/revoke-others` | JWT | log out everywhere else; 200 `{ ok }`   |
 | POST   | `/me/phone/send-code`   | JWT  | `{ phone }` → SMS a 6-digit code         |
 | POST   | `/me/phone/verify`      | JWT  | `{ code }` → `{ ok }`                    |
-| GET    | `/admin/users`          | JWT+teacher | user list; 200 `{ users }`         |
-| PATCH  | `/admin/users/:id/status` | JWT+teacher | `{ status }` suspend/reactivate  |
-| PATCH  | `/admin/users/:id/role` | JWT+teacher | `{ role }` teacher/student; never your own role |
-| POST   | `/admin/invites`        | JWT+teacher | `{ email, role }` → 201 `{ invite }` |
-| GET    | `/admin/invites`        | JWT+teacher | invitation list                  |
+| GET    | `/admin/users`          | JWT + admin | user list; 200 `{ users }`         |
+| PATCH  | `/admin/users/:id/status` | JWT + admin | `{ status }` suspend/reactivate  |
+| PATCH  | `/admin/users/:id/role` | JWT + admin | `{ role }` teacher/student; never your own role |
+| POST   | `/admin/invites`        | JWT + admin | `{ email, role }` → 201 `{ invite }` |
+| GET    | `/admin/invites`        | JWT + admin | invitation list                  |
 | GET    | `/invites/:token/validate` | –  | `{ valid, email?, role? }`               |
-| POST   | `/admin/users/import`   | JWT+teacher | multipart CSV → `{ created, skipped, errors }` |
+| POST   | `/admin/users/import`   | JWT + admin | multipart CSV → `{ created, skipped, errors }` |
 
-`user` is `{ id, name, email, emailVerified, avatarUrl, phone, phoneVerified, role, status, twoFactorEnabled, providers: { google, github }, createdAt }`.
+`user` is `{ id, name, email, emailVerified, avatarUrl, phone, phoneVerified, role, isAdmin, status, twoFactorEnabled, providers: { google, github }, createdAt }`.
 `avatarUrl` is a path like `/api/auth/uploads/avatars/<userId>-<ts>.jpg` (null
 when unset) — prefix it with the API base URL. `phone` is null when unset.
 Only token **hashes** are ever stored (SHA-256); raw tokens only travel in

@@ -5,7 +5,7 @@ import { store } from "../src/store/index.ts";
 
 const user: User = {
   id: "student-1", name: "Student", email: "student@example.test", emailVerified: true,
-  avatarUrl: null, phone: null, phoneVerified: false, role: "student", status: "active",
+  avatarUrl: null, phone: null, phoneVerified: false, role: "student", isAdmin: false, status: "active",
   twoFactorEnabled: false, providers: { google: true, github: false }, createdAt: 0,
 };
 const credentials = { user, accessToken: "new-session" };

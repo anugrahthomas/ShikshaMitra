@@ -43,6 +43,10 @@ pids/
 *.seed
 *.pid.lock
 .DS_Store
+
+# Generated development recording
+/backend/services/media-service/recordings/DemoPast23-2026-01-01T00-00-00-000Z.mp4
+/backend/services/media-service/recordings/.index/7b797b04-e732-4f2d-bac5-1d15ba30106c.json
 Thumbs.db
 
 

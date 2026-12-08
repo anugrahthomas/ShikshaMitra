@@ -6,15 +6,9 @@ process.env.JWT_SECRET = "test-secret-that-is-long-enough-1234";
 
 const { profileSchema } = await import("../src/routes/profile.js");
 
-describe("profileSchema role", () => {
-  test("strips role: PATCH /me can no longer change a role", () => {
-    // zod strips unknown keys by default, so a smuggled role never reaches
-    // the handler — role changes are teacher-only via the admin route.
-    expect(profileSchema.parse({ name: "Ana", role: "teacher" })).toEqual({ name: "Ana" });
-    expect(profileSchema.parse({ role: "teacher" })).toEqual({});
-    expect(profileSchema.parse({ role: "student" })).toEqual({});
-    const parsed = profileSchema.parse({ name: "Ana", role: "teacher" });
-    expect("role" in parsed).toBe(false);
+describe("profileSchema", () => {
+  test("strips attempts to change classroom role or admin access", () => {
+    expect(profileSchema.parse({ name: "Ana", role: "teacher", isAdmin: true })).toEqual({ name: "Ana" });
   });
 
   test("name and phone still validate", () => {

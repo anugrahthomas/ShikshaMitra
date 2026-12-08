@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import authReducer, { loggedOut, setAccessToken, setCredentials } from "../src/store/authSlice.ts";
+import authReducer, { loggedOut, selectCanManageUsers, setAccessToken, setCredentials } from "../src/store/authSlice.ts";
 import type { AuthResponse } from "../src/store/authApi.ts";
 
 function freshState() {
@@ -18,6 +18,7 @@ function credentials(): AuthResponse {
       phone: null,
       phoneVerified: false,
       role: "teacher",
+      isAdmin: false,
       status: "active",
       twoFactorEnabled: false,
       providers: { google: false, github: false },
@@ -28,6 +29,15 @@ function credentials(): AuthResponse {
 
 test("auth starts logged out", () => {
   expect(freshState()).toEqual({ accessToken: null, user: null });
+});
+
+test("user management requires active admin permission independently of classroom role", () => {
+  const { user, accessToken } = credentials();
+  expect(selectCanManageUsers({ auth: freshState() })).toBe(false);
+  expect(selectCanManageUsers({ auth: { user, accessToken } })).toBe(false);
+  const admin = { ...user, role: "student" as const, isAdmin: true };
+  expect(selectCanManageUsers({ auth: { user: admin, accessToken } })).toBe(true);
+  expect(selectCanManageUsers({ auth: { user: { ...admin, status: "suspended" }, accessToken } })).toBe(false);
 });
 
 test("setCredentials stores token and user", () => {

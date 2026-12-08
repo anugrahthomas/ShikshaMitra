@@ -20,3 +20,11 @@ Notifications and messaging
 Fees and payment management
 AI-powered learning assistant
 Mobile app and multi-language support
+
+
+
+Demo account password: 5rhedFmjFnzgnF_z1-HjWSGP
+Invite: /signup?invite=826aa47813040c47356034badbc8ff846e015a785a45e3fb02b8178c92efcee6
+Verify demo email: /verify-email?token=b61b34117beeb3cdc491375460588110ac5670b454559418b9238b02d562515a
+Reset second student's password: /reset-password?token=abcb2cb04f23b637e9317f7026d35ffa639fc86ce3f7a62a8aad80611d2bcf51
+Sample recording written. Restart the media service to load its index.

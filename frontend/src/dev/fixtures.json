@@ -1,0 +1,20 @@
+{
+  "roomPassword": "demo-2468",
+  "accounts": [
+    { "key": "admin", "name": "Asha Admin", "email": "admin@shikshamitra.example.test", "role": "student", "isAdmin": true, "label": "Administrator" },
+    { "key": "teacher", "name": "Neha Sharma", "email": "teacher@shikshamitra.example.test", "role": "teacher", "label": "Teacher and host" },
+    { "key": "student", "name": "Arjun Singh", "email": "student@shikshamitra.example.test", "role": "student", "label": "Student" },
+    { "key": "student2", "name": "Meera Kaur", "email": "student2@shikshamitra.example.test", "role": "student", "label": "Second student" },
+    { "key": "unverified", "name": "Riya Patel", "email": "unverified@shikshamitra.example.test", "role": "student", "emailVerified": false, "label": "Unverified account" },
+    { "key": "suspended", "name": "Dev Sharma", "email": "suspended@shikshamitra.example.test", "role": "student", "status": "suspended", "label": "Suspended account" }
+  ],
+  "meetings": [
+    { "code": "DemoLive23", "title": "Live classroom sandbox", "label": "Live sandbox", "format": "interactive", "instant": true, "offsetHours": 0 },
+    { "code": "DemoGate23", "title": "Host-first science class", "label": "Password and waiting room", "format": "interactive", "protected": true, "offsetHours": -0.25 },
+    { "code": "DemoTawk23", "title": "English and Hindi conversation", "label": "Audio-only translation", "format": "audio-only", "offsetHours": -0.25 },
+    { "code": "DemoWebn23", "title": "Intro to web development", "label": "Webinar", "format": "webinar", "offsetHours": -0.25 },
+    { "code": "DemoRoom23", "title": "Weekly mathematics study hall", "label": "Recurring large class", "format": "large-classroom", "recurring": true, "offsetHours": -0.25 },
+    { "code": "DemoPast23", "title": "Recorded revision workshop", "label": "Completed class lobby", "format": "interactive", "reports": true, "offsetHours": -24 },
+    { "code": "DemoStop23", "title": "Cancelled office hours", "label": "Cancelled class", "format": "interactive", "cancelled": true, "offsetHours": 94 }
+  ]
+}

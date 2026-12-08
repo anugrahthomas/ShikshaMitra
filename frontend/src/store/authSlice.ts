@@ -8,6 +8,9 @@ export interface AuthState {
 
 const initialState: AuthState = { accessToken: null, user: null };
 
+export const selectCanManageUsers = ({ auth }: { auth: AuthState }): boolean =>
+  auth.user?.isAdmin === true && auth.user.status === "active";
+
 const authSlice = createSlice({
   name: "auth",
   initialState,

@@ -1,4 +1,5 @@
 import { MotionConfig } from "motion/react";
+import { lazy, Suspense } from "react";
 import { Route, Routes, matchPath, useLocation } from "react-router";
 import Workspace from "./components/UI/Workspace.tsx";
 import JoinRoomPage from "./pages/JoinRoomPage.tsx";
@@ -15,6 +16,8 @@ import ForgotPasswordPage from "./pages/ForgotPasswordPage.tsx";
 import ResetPasswordPage from "./pages/ResetPasswordPage.tsx";
 import OAuthCallbackPage from "./pages/OAuthCallbackPage.tsx";
 import { useGetMeQuery } from "./store/authApi.ts";
+
+const DeveloperMenu = import.meta.env.DEV ? lazy(() => import("./dev/DeveloperMenu.tsx")) : null;
 
 /** Multi-party call app: auth pages, join screen, call room. */
 const App = () => {
@@ -42,6 +45,7 @@ const App = () => {
         <Route path="m/:meetingId" element={<MeetingLinkPage />} />
         <Route path="room/:roomId" element={<div className="studio"><CallPage /></div>} />
       </Routes>
+      {DeveloperMenu && <Suspense fallback={null}><DeveloperMenu /></Suspense>}
     </MotionConfig>
   );
 };

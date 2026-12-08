@@ -34,6 +34,7 @@ export interface User {
   phoneVerification: EmailToken | null;
   /** classroom identity: what the user joins meetings as */
   role: "teacher" | "student";
+  isAdmin: boolean;
   /** active | suspended (suspended users cannot log in or refresh) */
   status: "active" | "suspended";
   twoFactorEnabled: boolean;
@@ -89,6 +90,7 @@ function toUser(u: UserRow): User {
     phoneVerification: toEmailToken(u.phoneVerificationCodeHash, u.phoneVerificationExpiresAt),
     // Rows created before the role field default to student.
     role: u.role === "teacher" ? "teacher" : "student",
+    isAdmin: u.isAdmin === true,
     status: u.status === "suspended" ? "suspended" : "active",
     twoFactorEnabled: u.twoFactorEnabled,
     twoFactorSecret: u.twoFactorSecret ?? undefined,
@@ -123,6 +125,23 @@ export async function createUser(input: CreateUserInput): Promise<User> {
 export async function findById(id: string): Promise<User | undefined> {
   const u = await prisma.user.findUnique({ where: { id }, include: withTokens });
   return u ? toUser(u) : undefined;
+}
+
+export async function hasAdminAccess(id: string): Promise<boolean> {
+  if (!/^[a-f\d]{24}$/i.test(id)) return false;
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { isAdmin: true, status: true },
+  });
+  return user?.isAdmin === true && user.status === "active";
+}
+
+export async function setAdminAccessForEmail(email: string, isAdmin: boolean): Promise<boolean> {
+  const result = await prisma.user.updateMany({
+    where: { email: email.trim().toLowerCase(), ...(isAdmin ? { status: "active" } : {}) },
+    data: { isAdmin },
+  });
+  return result.count === 1;
 }
 
 export async function findByEmail(email: string): Promise<User | undefined> {
@@ -338,7 +357,7 @@ export async function listInvites(): Promise<Invite[]> {
   return rows.map(toInvite);
 }
 
-/** Admin user list, newest first (teacher only; see the admin routes). */
+/** Admin user list, newest first. */
 export async function listUsers(limit: number, skip: number): Promise<User[]> {
   const rows = await prisma.user.findMany({
     include: withTokens,

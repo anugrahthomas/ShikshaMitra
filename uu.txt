@@ -575,17 +575,9 @@ Financial reports
 
 SaaS platform billing:
 
-Free plan
-Starter plan
-Professional plan
-Enterprise plan
-Monthly subscriptions
-Annual subscriptions
-Usage-based billing
-Institution limits
-Student limits
-Teacher limits
-Storage limits
+Free plan Starter plan Professional plan Enterprise plan
+Monthly subscriptions Annual subscription Usage-based billing Institution limits
+Student limits Teacher limits Storage limits
 Live classroom usage
 AI translation minutes
 Payment history

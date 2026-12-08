@@ -21,6 +21,7 @@ export interface User {
   phoneVerified: boolean;
   /** classroom identity: what the user joins meetings as */
   role: "teacher" | "student";
+  isAdmin: boolean;
   status: "active" | "suspended";
   twoFactorEnabled: boolean;
   providers: { google: boolean; github: boolean };
@@ -53,6 +54,7 @@ export interface AdminUser {
   name: string;
   email: string;
   role: "teacher" | "student";
+  isAdmin: boolean;
   status: "active" | "suspended";
   emailVerified: boolean;
   phoneVerified: boolean;
@@ -220,10 +222,10 @@ export const authApi = createApi({
       query: (body) => ({ url: "/me/phone/verify", method: "POST", body }),
       invalidatesTags: ["Me"],
     }),
-    // Teacher admin: users, invites, import
-    getAdminUsers: b.query<{ users: AdminUser[] }, { limit?: number; skip?: number }>({
-      query: (params) =>
-        "/admin/users?limit=" + String(params?.limit ?? 100) + "&skip=" + String(params?.skip ?? 0),
+    // Include the signed-in account in admin query cache keys.
+    getAdminUsers: b.query<{ users: AdminUser[] }, { adminId: string; limit: number; skip: number }>({
+      query: ({ limit, skip }) => ({ url: "/admin/users", params: { limit, skip } }),
+      keepUnusedDataFor: 0,
       providesTags: ["AdminUsers"],
     }),
     setUserStatus: b.mutation<{ user: AdminUser }, { id: string; status: "active" | "suspended" }>({
@@ -246,8 +248,9 @@ export const authApi = createApi({
       query: (body) => ({ url: "/admin/invites", method: "POST", body }),
       invalidatesTags: ["Invites"],
     }),
-    getInvites: b.query<{ invites: InviteInfo[] }, void>({
+    getInvites: b.query<{ invites: InviteInfo[] }, string>({
       query: () => "/admin/invites",
+      keepUnusedDataFor: 0,
       providesTags: ["Invites"],
     }),
     validateInvite: b.query<{ valid: boolean; email?: string; role?: "teacher" | "student" }, string>({

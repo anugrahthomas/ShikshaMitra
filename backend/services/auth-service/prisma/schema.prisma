@@ -17,6 +17,7 @@ model User {
   phone                       String?
   /** classroom identity: what the user joins meetings as (teacher/student) */
   role                        String          @default("student")
+  isAdmin                     Boolean?
   /** active | suspended (suspended users cannot log in or refresh) */
   status                      String          @default("active")
   phoneVerified               Boolean         @default(false)
@@ -60,7 +61,7 @@ model RefreshToken {
 }
 
 /**
- * Invitation to register: a teacher invites someone by email (as teacher
+ * Invitation to register: an administrator invites someone by email (as teacher
  * or student). The raw token is emailed once; only its hash is stored.
  */
 model Invite {

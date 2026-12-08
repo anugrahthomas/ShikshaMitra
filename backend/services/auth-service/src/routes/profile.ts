@@ -29,8 +29,6 @@ export const profileSchema = z.object({
     (v) => (typeof v === "string" && v.trim() === "" ? null : v),
     z.string().regex(/^\+?[0-9\s\-()]{7,20}$/).nullable().optional(),
   ),
-  // NOTE: role is deliberately not accepted here — a student could otherwise
-  // promote themselves. Role changes are teacher-only via PATCH /admin/users/:id/role.
 });
 
 const changePasswordSchema = z.object({

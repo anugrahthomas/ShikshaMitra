@@ -809,9 +809,9 @@ Choose a maintainable production-grade stack.
 
 | Layer | Preferred technologies |
 | --- | --- |
-| Frontend | Next.js; React; TypeScript; Tailwind CSS; Accessible component library |
-| Backend | NestJS or structured Next.js backend; REST APIs or GraphQL; WebSocket communication; Background job processing |
-| Database | PostgreSQL; Redis; Prisma ORM or equivalent |
+| Frontend | React; TypeScript; Tailwind CSS; Accessible component library |
+| Backend | Nodejs; REST APIs; WebSocket communication; Background job processing |
+| Database | MongoDB; Redis; Prisma ORM or equivalent |
 | Storage | S3-compatible object storage; CDN; Secure file uploads |
 | Realtime | WebRTC; SFU media infrastructure; WebSockets |
 | AI | Streaming speech recognition; Translation API; Text-to-speech API |

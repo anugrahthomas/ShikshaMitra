@@ -1,6 +1,7 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { useSelector } from "react-redux";
+import { skipToken } from "@reduxjs/toolkit/query";
 import { motion } from "motion/react";
 import { ArrowLeft, Download, MailPlus, Upload } from "lucide-react";
 import {
@@ -13,6 +14,7 @@ import {
   useSetUserRoleMutation,
   useSetUserStatusMutation,
 } from "../store/authApi.ts";
+import { selectCanManageUsers } from "../store/authSlice.ts";
 import type { RootState } from "../store/index.ts";
 import { Field, FormError } from "../components/Auth/auth-ui.tsx";
 
@@ -31,13 +33,18 @@ const ADMIN_PAGE_SIZE = 20;
 export default function AdminUsersPage() {
   const user = useSelector((s: RootState) => s.auth.user);
   const { isLoading: meLoading } = useGetMeQuery();
-  const isTeacher = !!user && user.role === "teacher";
+  const canManageUsers = useSelector(selectCanManageUsers);
   const [page, setPage] = useState(1);
-  const { data: usersData, isLoading: usersLoading } = useGetAdminUsersQuery(
-    { limit: ADMIN_PAGE_SIZE, skip: (page - 1) * ADMIN_PAGE_SIZE },
-    { skip: !isTeacher },
+  const adminId = canManageUsers ? user?.id : undefined;
+  const { currentData: usersData, isFetching: usersLoading, error: usersError } = useGetAdminUsersQuery(
+    adminId ? { adminId, limit: ADMIN_PAGE_SIZE, skip: (page - 1) * ADMIN_PAGE_SIZE } : skipToken,
   );
-  const { data: invitesData } = useGetInvitesQuery(undefined, { skip: !isTeacher });
+  const {
+    currentData: invitesData,
+    isLoading: invitesLoading,
+    error: invitesError,
+    fulfilledTimeStamp: invitesCheckedAt = 0,
+  } = useGetInvitesQuery(adminId ?? skipToken);
   const [setUserStatus, { isLoading: settingStatus, error: statusError }] =
     useSetUserStatusMutation();
   const [setUserRole, { isLoading: settingRole, error: roleError }] = useSetUserRoleMutation();
@@ -51,8 +58,13 @@ export default function AdminUsersPage() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   if (!meLoading && !user) return <Navigate to="/login" replace />;
-  if (user && user.role !== "teacher") return <Navigate to="/dashboard" replace />;
+  if (user && !canManageUsers) return <Navigate to="/dashboard" replace />;
   if (!user) return null;
+
+  const accessDenied = [usersError, invitesError].some(
+    (error) => error && "status" in error && error.status === 403,
+  );
+  if (accessDenied) return <Navigate to="/dashboard" replace />;
 
   const submitInvite = async (e: FormEvent) => {
     e.preventDefault();
@@ -119,7 +131,9 @@ export default function AdminUsersPage() {
           <h2 className="mb-4 font-display text-lg font-bold text-ink">Users</h2>
           <FormError message={statusError ? apiErrorMessage(statusError) : null} />
           <FormError message={roleError ? apiErrorMessage(roleError) : null} />
-          {usersLoading ? (
+          {usersError ? (
+            <FormError message={apiErrorMessage(usersError)} />
+          ) : usersLoading ? (
             <p className="text-sm text-muted">Loading…</p>
           ) : (
             <>
@@ -132,6 +146,7 @@ export default function AdminUsersPage() {
                     </p>
                     <p className="text-xs text-muted">
                       {u.role} · {u.status === "suspended" ? "suspended" : "active"}
+                      {u.isAdmin ? " · administrator" : ""}
                       {u.emailVerified ? " · email verified" : " · email unverified"}
                       {u.twoFactorEnabled ? " · 2FA on" : ""} · joined {timeAgo(u.createdAt)}
                     </p>
@@ -237,10 +252,12 @@ export default function AdminUsersPage() {
             </button>
           </form>
           <div className="mt-5 space-y-2 border-t border-line pt-4">
-            {(invitesData?.invites ?? []).map((inv) => {
+            {invitesError && <FormError message={apiErrorMessage(invitesError)} />}
+            {invitesLoading && <p className="text-sm text-muted">Loading invitations…</p>}
+            {(invitesError ? [] : invitesData?.invites ?? []).map((inv) => {
               const state = inv.usedAt
                 ? "used"
-                : inv.expiresAt < Date.now()
+                : inv.expiresAt < invitesCheckedAt
                   ? "expired"
                   : "pending";
               return (
@@ -254,7 +271,7 @@ export default function AdminUsersPage() {
                 </div>
               );
             })}
-            {(invitesData?.invites ?? []).length === 0 && (
+            {!invitesLoading && !invitesError && (invitesData?.invites ?? []).length === 0 && (
               <p className="text-sm text-muted">No invitations yet.</p>
             )}
           </div>

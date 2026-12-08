@@ -74,6 +74,7 @@ export function publicUser(u: User) {
     phone: u.phone ?? null,
     phoneVerified: u.phoneVerified,
     role: u.role,
+    isAdmin: u.isAdmin,
     status: u.status,
     twoFactorEnabled: u.twoFactorEnabled,
     providers: {

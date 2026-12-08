@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyAccessToken } from "../services/tokens.js";
+import { hasAdminAccess } from "../store/userStore.js";
 
 declare global {
   namespace Express {
@@ -26,11 +27,15 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   }
 }
 
-/** Teacher-only routes (account role from the token, not a DB lookup). */
-export function requireTeacher(req: Request, res: Response, next: NextFunction): void {
-  if (req.user?.role !== "teacher") {
-    res.status(403).json({ error: "only teachers can do this" });
-    return;
+/** Read current admin access so revocation also applies to existing tokens. */
+export async function requireAdmin(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    if (!req.user || !(await hasAdminAccess(req.user.id))) {
+      res.status(403).json({ error: "administrator access required" });
+      return;
+    }
+    next();
+  } catch (error) {
+    next(error);
   }
-  next();
 }

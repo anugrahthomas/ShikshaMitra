@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "seed:dev": "node scripts/dev/seed.mjs",
     "dev:all": "concurrently \"npm run dev:gateway\" \"npm run dev:media\" \"npm run dev:auth\" \"npm run dev:email\" \"npm run dev:meetings\" \"npm run dev:frontend\"",
     "dev:gateway": "cd backend/services/gateway && npm run dev",
     "dev:media": "cd backend/services/media-service && npm run dev",
@@ -12,14 +13,15 @@
     "dev:meetings": "cd backend/services/meetings-service && npm run dev",
     "dev:frontend": "cd frontend && npm run dev",
     
-    "test:all": "concurrently \"npm run test:gateway\" \"npm run test:media\" \"npm run test:auth\" \"npm run test:email\" \"npm run test:meetings\" \"npm run test:ai\" \"npm run test:frontend\"",
+    "test:all": "concurrently \"npm run test:gateway\" \"npm run test:media\" \"npm run test:auth\" \"npm run test:email\" \"npm run test:meetings\" \"npm run test:ai\" \"npm run test:frontend\" \"npm run test:seed\"",
     "test:gateway": "cd backend/services/gateway && npm test",
     "test:media": "cd backend/services/media-service && npm test",
     "test:auth": "cd backend/services/auth-service && npm test",
     "test:email": "cd backend/services/email-service && npm test",
     "test:meetings": "cd backend/services/meetings-service && npm test",
     "test:ai": "cd ai && python -m pytest",
-    "test:frontend": "cd frontend && npm test"
+    "test:frontend": "cd frontend && npm test",
+    "test:seed": "node --test scripts/dev/data.test.mjs"
   },
   "keywords": [],
   "type": "commonjs",

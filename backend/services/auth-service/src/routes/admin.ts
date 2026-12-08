@@ -5,13 +5,14 @@ import { z } from "zod";
 import { config } from "../config.js";
 import { logger } from "../logger.js";
 import * as store from "../store/userStore.js";
-import { requireAuth, requireTeacher } from "../middleware/requireAuth.js";
+import { requireAdmin, requireAuth } from "../middleware/requireAuth.js";
 import { generalLimiter, strictLimiter } from "../middleware/rateLimit.js";
 import { newOpaqueToken, sha256Hex } from "../services/tokens.js";
 import { revokeOtherRefreshTokens } from "../services/session.js";
 import { sendTemplate } from "../services/emailClient.js";
 
 const router = Router();
+router.use("/admin", generalLimiter(), requireAuth, requireAdmin);
 
 const INVITE_TTL_MS = 7 * 24 * 3600 * 1000;
 const DAY_MS = 24 * 3600 * 1000;
@@ -35,6 +36,7 @@ function adminUser(u: store.User) {
     name: u.name,
     email: u.email,
     role: u.role,
+    isAdmin: u.isAdmin,
     status: u.status,
     emailVerified: u.emailVerified,
     phoneVerified: u.phoneVerified,
@@ -44,11 +46,11 @@ function adminUser(u: store.User) {
 }
 
 // ---------------------------------------------------------------------------
-// Users (teacher only)
+// Users
 // ---------------------------------------------------------------------------
 
 /** Paginated user list, newest first. */
-router.get("/admin/users", generalLimiter(), requireAuth, requireTeacher, async (req, res, next) => {
+router.get("/admin/users", async (req, res, next) => {
   try {
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 100);
     const skip = Math.max(Number(req.query.skip) || 0, 0);
@@ -60,15 +62,13 @@ router.get("/admin/users", generalLimiter(), requireAuth, requireTeacher, async 
 });
 
 /**
- * Suspend or reactivate a user. Suspending revokes every session at once,
- * so the account is locked out immediately; the access token itself dies
- * at its next expiry (at most 15 minutes).
+ * Suspend or reactivate a user. Suspension revokes refresh sessions.
+ * Existing access tokens can still reach services that only verify JWTs
+ * until they expire. Admin routes also check the current account status.
  */
 router.patch(
   "/admin/users/:id/status",
   strictLimiter(),
-  requireAuth,
-  requireTeacher,
   async (req, res, next) => {
     try {
       const { status } = statusSchema.parse(req.body);
@@ -93,15 +93,12 @@ router.patch(
 );
 
 /**
- * Change a user's classroom role. Teacher-only, and never your own role
- * (mirrors the status route's self-change guard). The caller's own access
- * token keeps its old role claim until it expires or is refreshed.
+ * Change another user's classroom role. Their existing access token
+ * retains its classroom role until it expires or is refreshed.
  */
 router.patch(
   "/admin/users/:id/role",
   strictLimiter(),
-  requireAuth,
-  requireTeacher,
   async (req, res, next) => {
     try {
       const { role } = roleSchema.parse(req.body);
@@ -123,11 +120,11 @@ router.patch(
 );
 
 // ---------------------------------------------------------------------------
-// Invitations (teacher only)
+// Invitations
 // ---------------------------------------------------------------------------
 
 /** Invite someone to register (as teacher or student). The link is emailed; the raw token is never returned. */
-router.post("/admin/invites", strictLimiter(), requireAuth, requireTeacher, async (req, res, next) => {
+router.post("/admin/invites", strictLimiter(), async (req, res, next) => {
   try {
     const { email, role } = inviteSchema.parse(req.body);
     const existing = await store.findByEmail(email);
@@ -160,7 +157,7 @@ router.post("/admin/invites", strictLimiter(), requireAuth, requireTeacher, asyn
 });
 
 /** List invitations, newest first (no token hashes). */
-router.get("/admin/invites", generalLimiter(), requireAuth, requireTeacher, async (_req, res, next) => {
+router.get("/admin/invites", async (_req, res, next) => {
   try {
     const invites = await store.listInvites();
     res.json({
@@ -193,7 +190,7 @@ router.get("/invites/:token/validate", generalLimiter(), async (req, res, next) 
 });
 
 // ---------------------------------------------------------------------------
-// Bulk import (teacher only)
+// Bulk import
 // ---------------------------------------------------------------------------
 
 const upload = multer({
@@ -279,8 +276,6 @@ export function parseImportCsv(text: string): { rows: ImportRow[]; errors: strin
 router.post(
   "/admin/users/import",
   strictLimiter(),
-  requireAuth,
-  requireTeacher,
   upload.single("file"),
   async (req, res, next) => {
     try {

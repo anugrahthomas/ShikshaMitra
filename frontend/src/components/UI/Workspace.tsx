@@ -3,7 +3,7 @@ import { BookOpen, CalendarDays, House, LogOut, Settings, Users } from "lucide-r
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 import { useDispatch, useSelector } from "react-redux";
 import { API_URL, useLogoutMutation } from "../../store/authApi.ts";
-import { loggedOut } from "../../store/authSlice.ts";
+import { loggedOut, selectCanManageUsers } from "../../store/authSlice.ts";
 import type { AppDispatch, RootState } from "../../store/index.ts";
 import MeetingReminders from "../Meetings/MeetingReminders.tsx";
 import ThemeToggle from "./ThemeToggle.tsx";
@@ -21,6 +21,7 @@ export function Brand() {
 
 export default function Workspace() {
   const user = useSelector((state: RootState) => state.auth.user);
+  const canManageUsers = useSelector(selectCanManageUsers);
   const dispatch = useDispatch<AppDispatch>();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -88,7 +89,7 @@ export default function Workspace() {
                 </summary>
                 <div id={menuId} className="ui-card absolute right-0 top-full z-30 mt-2 grid w-48 gap-1 p-1.5">
                   <Link to="/dashboard" onClick={closeAccount} className="workspace-nav"><Settings size={17} aria-hidden="true" /> Account settings</Link>
-                  {user.role === "teacher" && (
+                  {canManageUsers && (
                     <Link to="/admin/users" onClick={closeAccount} className="workspace-nav"><Users size={17} aria-hidden="true" /> Manage users</Link>
                   )}
                   <button type="button" onClick={() => void signOut()} className="workspace-nav"><LogOut size={17} aria-hidden="true" /> Sign out</button>

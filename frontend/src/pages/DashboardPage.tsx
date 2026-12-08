@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, Navigate } from "react-router";
 import { useSelector } from "react-redux";
+import { selectCanManageUsers } from "../store/authSlice.ts";
 import { motion } from "motion/react";
 import { ArrowLeft, BadgeCheck, Camera, Loader2, Trash2, Users } from "lucide-react";
 import {
@@ -44,6 +45,7 @@ function Section({
 export default function DashboardPage() {
   const { isLoading: meLoading } = useGetMeQuery();
   const user = useSelector((s: RootState) => s.auth.user);
+  const canManageUsers = useSelector(selectCanManageUsers);
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -172,7 +174,7 @@ export default function DashboardPage() {
               <p className="text-sm text-muted">{user.email}</p>
             </div>
           </div>
-          {user.role === "teacher" && (
+          {canManageUsers && (
             <Link
               to="/admin/users"
               className="flex items-center gap-1.5 rounded-full border border-line bg-soft px-4 py-2 text-sm font-semibold text-ink transition hover:bg-hover"
