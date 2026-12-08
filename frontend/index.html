@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="ShikshaMitra brings live classes, schedules, and recordings together, with English and Hindi captions and translated audio." />
+    <script>
+      (() => {
+        const key = "shikshamitra-theme";
+        const system = window.matchMedia("(prefers-color-scheme: dark)");
+        const { dataset } = document.documentElement;
+        const setPreference = (preference) => {
+          if (preference === "light" || preference === "dark") {
+            dataset.themePreference = preference;
+          } else {
+            delete dataset.themePreference;
+          }
+          dataset.theme = dataset.themePreference ?? (system.matches ? "dark" : "light");
+        };
+
+        let storage;
+        let saved;
+        try {
+          storage = window.localStorage;
+          saved = storage.getItem(key);
+        } catch {
+          // The system preference still applies if storage is unavailable.
+        }
+        setPreference(saved);
+        system.addEventListener("change", () => setPreference(dataset.themePreference));
+        window.addEventListener("storage", (event) => {
+          if (storage && event.storageArea === storage && (event.key === key || event.key === null)) {
+            setPreference(event.newValue);
+          }
+        });
+      })();
+    </script>
+    <title>ShikshaMitra · Live learning</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

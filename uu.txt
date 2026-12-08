@@ -1,0 +1,1042 @@
+PROJECT: BUILD A COMPLETE MULTI-INSTITUTION LMS + LIVE CLASSROOM + AI VOICE TRANSLATION PLATFORM
+
+Act as a Senior SaaS Software Architect, Product Manager, UI/UX Designer, Database Architect, and Full-Stack Development Engineer.
+
+Your task is to design and develop a complete, scalable, production-ready, multi-tenant Learning Management System (LMS) that combines the functionality of:
+
+Udemy – Online course marketplace and self-paced learning.
+Zoom – Real-time virtual classrooms and video conferencing.
+AI-powered real-time voice translation – Multilingual live lectures with translated audio.
+Moodle / Canvas – Complete academic and institutional LMS.
+Enterprise SaaS – Multi-institution management, subscriptions, roles, permissions, and billing.
+
+Do not build just a demo, landing page, or static dashboard. Build a fully functional application with working modules, database relationships, APIs, permissions, and responsive interfaces.
+
+MODULE 1: MULTI-TENANT SAAS ARCHITECTURE
+
+The platform must support multiple independent institutions.
+
+Examples:
+
+Universities
+Colleges
+Schools
+Coaching institutes
+Corporate training organizations
+Online academies
+Individual instructors
+
+Each institution must have its own isolated environment.
+
+Every institution must independently configure:
+
+User roles
+Permissions
+Departments
+Faculties
+Courses
+Academic sessions
+Classes
+Batches
+Teachers
+Students
+Exams
+Certificates
+Branding
+Payment settings
+Language settings
+Notification settings
+Enabled modules
+
+Important architecture requirements:
+
+Implement tenant-based data isolation.
+Every institution-owned database record must have an institution_id or equivalent tenant reference.
+Prevent cross-institution data access.
+Support institution-specific subdomains and custom domains.
+Support institution-specific branding and logos.
+Support configurable modules per institution.
+Support configurable permissions per institution.
+Support global SaaS administration.
+
+Platform structure:
+
+SUPER ADMIN ├── Institution A │ ├── Administrators │ ├── Teachers │ ├── Students │ └── Courses ├── Institution B │ ├── Administrators │ ├── Teachers │ ├── Students │ └── Courses └── Institution C
+
+One institution must never be able to access another institution's private information.
+
+MODULE 2: USER AUTHENTICATION AND MANAGEMENT
+
+Implement:
+
+Sign up
+Sign in
+Email verification
+Phone verification
+Forgot password
+Password reset
+Two-factor authentication
+Social login
+Session management
+Device management
+Invitation-based registration
+Bulk user import
+CSV/Excel import
+Account suspension
+Account activation
+User profile management
+
+Support different registration flows:
+
+Individual student registration.
+Teacher registration.
+Institution registration.
+Institution invitation.
+Super administrator account creation.
+MODULE 3: DYNAMIC ROLE AND PERMISSION MANAGEMENT
+
+This is a critical requirement.
+
+Every institution must have its own role and permission configuration.
+
+Do not hardcode roles globally.
+
+Implement dynamic RBAC (Role-Based Access Control).
+
+Default platform roles:
+
+Platform Super Admin
+Platform Support Admin
+Institution Owner
+Institution Admin
+Principal / Director
+Department Head
+Teacher / Instructor
+Assistant Teacher
+Student
+Parent / Guardian
+Accountant
+Examination Officer
+HR Manager
+Content Manager
+Support Agent
+
+Each institution can:
+
+Create unlimited custom roles.
+Rename existing roles.
+Delete custom roles.
+Duplicate roles.
+Assign permissions.
+Create permission groups.
+Assign users to multiple roles.
+Set role hierarchy.
+Configure department-level access.
+Configure course-level access.
+Configure class-level access.
+Configure student-level access.
+
+Permission examples:
+
+Users:
+
+users.view
+users.create
+users.edit
+users.delete
+users.export
+
+Courses:
+
+courses.view
+courses.create
+courses.edit
+courses.delete
+courses.publish
+
+Live Classroom:
+
+classroom.create
+classroom.start
+classroom.join
+classroom.record
+classroom.moderate
+
+Examinations:
+
+exams.create
+exams.publish
+exams.grade
+exams.results.view
+
+Billing:
+
+billing.view
+billing.manage
+billing.refund
+
+Build a visual permission matrix where institution administrators can toggle permissions.
+
+Enforce permissions on BOTH backend APIs and frontend interfaces.
+
+Also implement resource-level authorization so teachers only access assigned courses, classes, and students.
+
+MODULE 4: COMPLETE ACADEMIC MANAGEMENT SYSTEM
+
+Build a complete institutional academic management module.
+
+Features:
+
+Academic year management
+Semester management
+Session management
+Department management
+Faculty management
+Course management
+Subject management
+Class management
+Batch management
+Section management
+Timetable management
+Student enrollment
+Teacher assignment
+Class assignment
+Academic calendar
+Holiday management
+Academic progression
+Student transfers
+Student promotion
+Graduation management
+
+Allow institutions to customize their academic structures.
+
+MODULE 5: UDEMY-STYLE COURSE MARKETPLACE
+
+Build a complete online learning marketplace.
+
+Course creation:
+
+Course title
+Description
+Thumbnail
+Promotional video
+Category
+Subcategory
+Skill level
+Language
+Course duration
+Pricing
+Instructor
+Learning objectives
+Prerequisites
+Course tags
+
+Course content:
+
+Sections
+Chapters
+Video lessons
+Audio lessons
+PDF documents
+Presentations
+Downloadable resources
+Text lessons
+Embedded content
+External learning resources
+
+Learning features:
+
+Video player
+Playback speed
+Resume from last position
+Lesson completion tracking
+Course bookmarks
+Notes
+Highlights
+Discussion sections
+Course reviews
+Ratings
+Q&A
+Learning progress
+Course completion percentage
+
+Advanced features:
+
+Drip content
+Prerequisite lessons
+Learning paths
+Course bundles
+Course subscriptions
+Free and paid courses
+Course coupons
+Course promotions
+Instructor revenue sharing
+Affiliate system
+
+Course publishing workflow:
+
+Draft → Review → Approved → Published → Archived.
+
+Support both institution-private courses and publicly available marketplace courses.
+
+MODULE 6: ZOOM-STYLE LIVE VIRTUAL CLASSROOM
+
+Build a complete real-time classroom system.
+
+Video conferencing:
+
+One-to-one video calls
+Group video meetings
+Teacher-led classes
+Webinars
+Large virtual classrooms
+Audio-only meetings
+Screen sharing
+Whiteboard
+Chat
+Private messaging
+Reactions
+Hand raising
+Polls
+Q&A
+Waiting room
+Participant management
+Host controls
+Co-host controls
+Breakout rooms
+Meeting passwords
+Mute/unmute
+Camera controls
+Participant permissions
+Background effects
+
+Class management:
+
+Schedule live classes
+Recurring meetings
+Meeting invitations
+Calendar integration
+Meeting reminders
+Attendance tracking
+Late joining
+Early leaving
+Session duration
+Class recordings
+Recording playback
+Meeting reports
+
+Teacher controls:
+
+Start/end class
+Mute all participants
+Remove participant
+Disable participant microphone
+Disable participant camera
+Share screen
+Share documents
+Create polls
+Assign breakout rooms
+Control student participation
+
+Students should be able to join from desktop, mobile, and browser without complicated installation.
+
+Use a suitable real-time communication architecture such as WebRTC with an SFU-based media server or a reliable managed video infrastructure.
+
+Do not simulate video calling with static UI.
+
+MODULE 7: AI REAL-TIME VOICE TRANSLATION
+
+This is one of the platform's most important differentiating features.
+
+Build a multilingual live lecture translation system.
+
+Example:
+
+A teacher speaks English.
+
+Students can select:
+
+Hindi
+Punjabi
+Spanish
+French
+Arabic
+German
+Chinese
+Japanese
+Other supported languages.
+
+The system should:
+
+Capture the teacher's live audio.
+Process audio using streaming speech recognition.
+Detect the spoken language.
+Generate translated speech or text.
+Stream translated audio to students.
+Display translated subtitles.
+Minimize translation latency.
+Preserve synchronization with the original lecture.
+
+Student experience:
+
+Every student independently selects their preferred language.
+
+Example:
+
+Teacher speaks English.
+
+Student A hears Hindi. Student B hears Punjabi. Student C hears Spanish. Student D hears English original audio.
+
+Each student must be able to independently configure:
+
+Original audio
+Translated audio
+Subtitles
+Subtitle language
+Translation voice
+Translation speed
+Audio volume
+
+Teacher experience:
+
+Enable/disable AI translation.
+Select source language.
+Select translation languages.
+Choose original or translated audio distribution.
+View translation status.
+View supported languages.
+Configure translation settings.
+
+Translation architecture:
+
+Live microphone audio ↓ Streaming audio processing ↓ Speech recognition / transcription ↓ Language detection ↓ Translation engine ↓ Text-to-speech generation ↓ Audio streaming to individual students
+
+Use streaming APIs and asynchronous processing.
+
+Evaluate appropriate speech-to-text, translation, and text-to-speech providers.
+
+Design provider-independent interfaces so services can be changed later.
+
+Implement:
+
+Streaming translation
+Partial transcription
+Sentence-level translation
+Translation caching where appropriate
+Per-student language routing
+Translation usage tracking
+Cost monitoring
+Fallback handling
+Reconnection handling
+
+Never claim that translation is real-time unless the streaming pipeline actually works.
+
+MODULE 8: EXAMINATION AND ASSESSMENT SYSTEM
+
+Build a comprehensive examination engine.
+
+Question types:
+
+Multiple choice
+Multiple select
+True/False
+Fill in the blanks
+Short answer
+Long answer
+Essay
+Matching
+Ordering
+File upload
+Audio response
+Video response
+Coding questions
+
+Features:
+
+Question bank
+Question categories
+Random questions
+Randomized options
+Timed exams
+Scheduled exams
+Practice tests
+Mock tests
+Negative marking
+Auto grading
+Manual grading
+Rubrics
+Exam instructions
+Attempt limits
+Result publishing
+Grade management
+Leaderboards
+Exam analytics
+
+Support assignments:
+
+Assignment creation
+File submissions
+Submission deadlines
+Late submissions
+Teacher feedback
+Grading
+Resubmissions
+MODULE 9: CERTIFICATES AND LEARNING PATHS
+
+Implement:
+
+Course completion certificates
+Institutional certificates
+Professional certificates
+Custom certificate templates
+QR verification
+Unique certificate IDs
+PDF generation
+Certificate validation portal
+
+Learning paths:
+
+Sequential courses
+Skill-based learning paths
+Prerequisite courses
+Learning milestones
+Progress tracking
+Completion requirements
+MODULE 10: STUDENT MANAGEMENT
+
+Implement:
+
+Student profiles
+Admission management
+Enrollment
+Student ID generation
+Student documents
+Guardian information
+Class allocation
+Batch allocation
+Attendance
+Academic history
+Grades
+Learning progress
+Certificates
+Fee status
+Student communication
+Student performance analytics
+MODULE 11: TEACHER AND STAFF MANAGEMENT
+
+Implement:
+
+Teacher profiles
+Teacher onboarding
+Qualifications
+Departments
+Assigned courses
+Assigned classes
+Timetables
+Live teaching sessions
+Attendance
+Teaching analytics
+Performance reports
+Payroll integration readiness
+Staff leave management
+MODULE 12: PARENT / GUARDIAN PORTAL
+
+Parents should be able to:
+
+View student progress
+View attendance
+View examination results
+View assignments
+View fee status
+Receive notifications
+Communicate with teachers
+Download reports
+View certificates
+
+A parent must only see students explicitly linked to their account.
+
+MODULE 13: FEES, PAYMENTS AND BILLING
+
+Institution-level financial management:
+
+Fee structures
+Admission fees
+Course fees
+Tuition fees
+Installments
+Invoices
+Receipts
+Discounts
+Scholarships
+Refunds
+Outstanding balances
+Payment reminders
+Financial reports
+
+SaaS platform billing:
+
+Free plan Starter plan Professional plan Enterprise plan
+Monthly subscriptions Annual subscription Usage-based billing Institution limits
+Student limits Teacher limits Storage limits
+Live classroom usage
+AI translation minutes
+Payment history
+Subscription upgrades
+Subscription cancellation
+
+Support configurable payment gateway integrations.
+
+Keep institutional payments and SaaS subscription payments logically separate.
+
+MODULE 14: COMMUNICATION AND NOTIFICATIONS
+
+Implement:
+
+Internal messaging
+Teacher-student messaging
+Group conversations
+Announcements
+Email notifications
+SMS integration
+Push notifications
+WhatsApp integration readiness
+Course notifications
+Exam reminders
+Assignment reminders
+Fee reminders
+Live class reminders
+Attendance alerts
+
+Provide institution-level notification configuration.
+
+MODULE 15: ANALYTICS AND REPORTING
+
+Super Admin analytics:
+
+Total institutions
+Active institutions
+Total students
+Total teachers
+Total courses
+Monthly recurring revenue
+Subscription analytics
+Platform usage
+Translation minutes
+Live classroom usage
+Storage consumption
+
+Institution analytics:
+
+Student enrollment
+Course performance
+Teacher performance
+Attendance
+Examination results
+Revenue
+Fees collection
+Course completion
+Student engagement
+
+Teacher analytics:
+
+Assigned students
+Course progress
+Attendance
+Assignment completion
+Exam performance
+
+Student analytics:
+
+Learning hours
+Course progress
+Grades
+Certificates
+Attendance
+Learning achievements
+
+Include exportable reports in PDF and Excel formats.
+
+MODULE 16: SUPER ADMIN CONTROL PANEL
+
+Build a separate platform administration dashboard.
+
+Features:
+
+Institution management
+Institution approvals
+Subscription management
+SaaS plans
+Payment management
+Platform-wide users
+Platform analytics
+Global feature flags
+Global language settings
+AI provider settings
+Video provider settings
+Storage configuration
+Email configuration
+API integrations
+System monitoring
+Audit logs
+Support tickets
+Platform announcements
+
+Super Admin can enable or disable modules for individual institutions.
+
+MODULE 17: INSTITUTION ADMIN DASHBOARD
+
+Every institution should receive its own administrative dashboard.
+
+Dashboard modules:
+
+Overview
+Students
+Teachers
+Staff
+Departments
+Courses
+Classes
+Batches
+Live classrooms
+Exams
+Assignments
+Attendance
+Certificates
+Fees
+Reports
+Settings
+Roles and permissions
+Branding
+Integrations
+
+Institution administrators should only manage their own institution.
+
+MODULE 18: DESIGN AND USER EXPERIENCE
+
+Create a premium, modern SaaS interface.
+
+Design references:
+
+Linear
+Notion
+Stripe
+Udemy
+Zoom
+Modern university portals
+
+Design requirements:
+
+Clean and professional UI.
+Responsive desktop layout.
+Responsive tablet layout.
+Mobile-first student experience.
+Collapsible sidebar.
+Global search.
+Breadcrumb navigation.
+Reusable components.
+Data tables.
+Filters.
+Pagination.
+Charts.
+Modal dialogs.
+Toast notifications.
+Dark mode.
+Light mode.
+Accessible forms.
+
+Create different dashboards for:
+
+Super Admin
+Institution Admin
+Teacher
+Student
+Parent
+Accountant
+
+Use consistent design tokens, spacing, typography, colors, and reusable UI components.
+
+MODULE 19: TECHNICAL ARCHITECTURE
+
+Choose a maintainable production-grade stack.
+
+Preferred stack, subject to project compatibility:
+
+Frontend:
+
+Next.js
+React
+TypeScript
+Tailwind CSS
+Accessible component library
+
+Backend:
+
+NestJS or structured Next.js backend
+REST APIs or GraphQL
+WebSocket communication
+Background job processing
+
+Database:
+
+PostgreSQL
+Redis
+Prisma ORM or equivalent
+
+Storage:
+
+S3-compatible object storage
+CDN
+Secure file uploads
+
+Realtime:
+
+WebRTC
+SFU media infrastructure
+WebSockets
+
+AI:
+
+Streaming speech recognition
+Translation API
+Text-to-speech API
+
+Infrastructure:
+
+Docker
+CI/CD
+Environment-based configuration
+Monitoring
+Error tracking
+Automated backups
+
+Architecture requirements:
+
+Modular architecture.
+Reusable services.
+Clear separation of concerns.
+API versioning.
+Input validation.
+Database migrations.
+Structured logging.
+Rate limiting.
+Secure authentication.
+Secure file handling.
+Background processing.
+Automated tests.
+
+Do not expose secret API keys in frontend code.
+
+MODULE 20: DATABASE DESIGN
+
+Design a complete relational database.
+
+Core entities should include:
+
+institutions
+institution_domains
+institution_settings
+users
+user_profiles
+user_institutions
+roles
+permissions
+role_permissions
+user_roles
+departments
+academic_sessions
+classes
+batches
+subjects
+courses
+course_sections
+lessons
+lesson_resources
+enrollments
+learning_progress
+live_sessions
+live_participants
+attendance
+translation_sessions
+translation_preferences
+translation_usage
+exams
+questions
+question_options
+exam_attempts
+exam_answers
+assignments
+submissions
+certificates
+invoices
+payments
+subscriptions
+subscription_plans
+notifications
+messages
+audit_logs
+
+Add the necessary relationships, foreign keys, indexes, constraints, and tenant isolation rules.
+
+Do not create a flat database without proper relationships.
+
+MODULE 21: SECURITY AND COMPLIANCE
+
+Implement:
+
+Tenant isolation
+Role-based authorization
+Resource-level authorization
+Secure password hashing
+Two-factor authentication
+CSRF protection where applicable
+XSS prevention
+SQL injection prevention
+API rate limiting
+Secure file access
+Signed file URLs
+Audit trails
+Session revocation
+Data export
+Data deletion workflows
+Consent management
+Recording consent
+Privacy settings
+
+Design the platform with applicable data protection requirements in mind, including GDPR where relevant.
+
+MODULE 22: MOBILE APPLICATION READINESS
+
+Design APIs and responsive interfaces that support future:
+
+Android application
+iOS application
+Student mobile application
+Teacher mobile application
+Parent mobile application
+
+Ensure live classroom and translation functionality can work on mobile devices.
+
+MODULE 23: DEVELOPMENT EXECUTION PLAN
+
+Do not attempt to implement everything in one giant unstructured codebase.
+
+Follow these phases:
+
+PHASE 1: FOUNDATION
+
+Project architecture
+Database design
+Authentication
+Multi-tenancy
+Institution management
+RBAC
+Super Admin dashboard
+
+PHASE 2: CORE LMS
+
+Academic management
+Students
+Teachers
+Courses
+Lessons
+Enrollment
+Learning progress
+
+PHASE 3: LIVE CLASSROOM
+
+Scheduling
+Video/audio
+Screen sharing
+Chat
+Attendance
+Recording
+
+PHASE 4: AI TRANSLATION
+
+Speech recognition
+Translation
+Text-to-speech
+Student language preferences
+Live translated audio
+Subtitles
+Usage tracking
+
+PHASE 5: ASSESSMENTS
+
+Exams
+Assignments
+Grading
+Results
+Certificates
+
+PHASE 6: FINANCIAL SYSTEM
+
+Fees
+Payments
+Invoices
+SaaS subscriptions
+Usage billing
+
+PHASE 7: ANALYTICS
+
+Reports
+Dashboards
+Export
+Platform analytics
+
+PHASE 8: PRODUCTION READINESS
+
+Security testing
+Performance testing
+Tenant isolation testing
+Integration testing
+Automated tests
+Deployment
+Monitoring
+IMPORTANT DEVELOPMENT INSTRUCTIONS
+First inspect the existing project and identify its current architecture.
+Do not destroy or unnecessarily replace existing working functionality.
+Prepare a complete implementation roadmap.
+Design the database schema before implementing business modules.
+Implement real backend functionality, not just frontend mockups.
+Every button, form, table action, and navigation item must have a meaningful working behavior.
+Never use fake data as a substitute for production integrations.
+If an external API is unavailable, create a clean provider interface and clearly identify what needs credentials.
+Implement automated tests for critical functionality.
+Test institution isolation thoroughly.
+Test permission enforcement on backend APIs.
+Keep code modular and maintainable.
+Document API endpoints and environment variables.
+Provide database migration and seed scripts.
+Maintain a development progress checklist.
+Do not mark a module complete until its core functionality has been implemented and tested.
+Do not pretend external video, AI, payment, or messaging services are integrated when they are not.
+Optimize for scalability and long-term maintainability.
+FINAL DELIVERABLE
+
+Deliver a complete SaaS LMS platform with:
+
+Multi-institution architecture
+Institution-specific roles and permissions
+Super Admin panel
+Institution Admin panel
+Teacher dashboard
+Student dashboard
+Parent portal
+Complete course marketplace
+Live Zoom-style classroom
+Real-time AI voice translation
+Examination system
+Assignment system
+Certificate system
+Academic management
+Fees and payments
+SaaS subscriptions
+Analytics and reporting
+Responsive UI
+Secure APIs
+Production-ready database architecture
+
+Start by analyzing the existing repository, then present the architecture, database schema, module roadmap, and implementation priorities. After that, begin implementing Phase 1 and continue systematically.
+
+The objective is to build a real, extensible, multi-institution SaaS education platform, not merely a visual prototype.

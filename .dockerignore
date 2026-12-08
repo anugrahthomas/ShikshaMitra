@@ -1,0 +1,28 @@
+# Version control
+.git
+.gitignore
+
+# Docker files
+Dockerfile*
+docker-compose*
+.dockerignore
+
+# Secrets and environment variables
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies and build outputs
+node_modules/
+__pycache__/
+*.pyc
+venv/
+dist/
+build/
+
+# Logs and local IDE configs
+*.log
+.vscode/
+.idea/
+.DS_Store
